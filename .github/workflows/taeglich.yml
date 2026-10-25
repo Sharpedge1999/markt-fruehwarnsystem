@@ -1,0 +1,48 @@
+name: Tägliches Update
+
+on:
+  schedule:
+    # GitHub rechnet in UTC: 05:10 UTC = 06:10 Uhr MEZ bzw. 07:10 Uhr MESZ, Montag bis Samstag
+    - cron: "10 5 * * 1-6"
+  workflow_dispatch:
+
+concurrency:
+  group: taegliches-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
+    steps:
+      - name: Datenbank eingerichtet?
+        id: pruefen
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::warning::Secret DATABASE_URL fehlt – Update übersprungen (siehe docs/einrichtung.md)."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.pruefen.outputs.ok == 'true'
+      - uses: actions/setup-python@v5
+        if: steps.pruefen.outputs.ok == 'true'
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Installieren
+        if: steps.pruefen.outputs.ok == 'true'
+        run: pip install -r requirements.txt && pip install -e . --no-deps
+      - name: Schema aktualisieren
+        if: steps.pruefen.outputs.ok == 'true'
+        run: fruehwarn init-db
+      - name: Laden, berechnen, speichern
+        if: steps.pruefen.outputs.ok == 'true'
+        run: fruehwarn lauf --ausloeser github-actions
+      - name: Bericht
+        if: always() && steps.pruefen.outputs.ok == 'true'
+        run: fruehwarn status --markdown >> "$GITHUB_STEP_SUMMARY"

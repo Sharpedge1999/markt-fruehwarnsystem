@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fruehwarn"
+version = "1.0.0"
+description = "Markt-Frühwarnsystem: Frühindikatoren für Aktienmarkt-Korrekturen, Ampel und Korrekturrisiko auf PostgreSQL"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pandas>=2.2",
+    "numpy>=1.26",
+    "lxml>=5",
+    "openpyxl>=3.1",
+    "psycopg[binary]>=3.2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+research = ["xlrd>=2"]
+
+[project.scripts]
+fruehwarn = "fruehwarn.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+fruehwarn = ["sql/*.sql", "seed/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

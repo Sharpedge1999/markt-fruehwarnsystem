@@ -1,0 +1,73 @@
+"""Datenbanktests gegen ein echtes PostgreSQL (TEST_DATABASE_URL, z. B. der Service-Container in CI)."""
+import pandas as pd
+
+from fruehwarn import db
+from fruehwarn.export import datensaetze
+
+
+def _s(werte: dict) -> pd.Series:
+    return pd.Series(list(werte.values()), index=pd.DatetimeIndex(pd.to_datetime(list(werte))).astype("datetime64[us]"))
+
+
+def test_migration_idempotent(testdb):
+    erst = db.migrieren(testdb)
+    assert "001_schema.sql" in erst and "seed:gesammelte_reihen_v1" in erst
+    assert db.migrieren(testdb) == []
+    with testdb.cursor() as cur:
+        cur.execute("select count(*) from beobachtung where reihe_id = 'cboe:putcall_total'")
+        assert cur.fetchone()[0] > 5000
+
+
+def test_ersetzen_und_revisionen(testdb):
+    db.migrieren(testdb)
+    rid = "fred:T10Y3M"
+    with testdb.transaction():
+        db.beobachtungen_schreiben(testdb, {rid: _s({"2026-01-01": 1.0, "2026-01-02": 2.0, "2026-01-03": 3.0,
+                                                    "2026-01-04": 4.0, "2026-01-05": 5.0})}, ersetzen=True)
+    # Revision am 2. Januar, 5. Januar fällt weg (vollständige Historie ersetzt den Stand)
+    with testdb.transaction():
+        bericht = db.beobachtungen_schreiben(testdb, {rid: _s({"2026-01-01": 1.0, "2026-01-02": 2.5, "2026-01-03": 3.0,
+                                                              "2026-01-04": 4.0})}, ersetzen=True)
+    assert bericht[rid]["geloescht"] == 1
+    s = db.reihen_laden(testdb, [rid])[rid]
+    assert list(s.values) == [1.0, 2.5, 3.0, 4.0]
+    with testdb.cursor() as cur:
+        cur.execute("select datum::text, wert_alt, wert_neu from beobachtung_revision where reihe_id = %s order by id", (rid,))
+        assert cur.fetchall() == [("2026-01-02", 2.0, 2.5), ("2026-01-05", 5.0, None)]
+
+
+def test_kurzer_abruf_loescht_nichts(testdb):
+    db.migrieren(testdb)
+    rid = "fred:NFCI"
+    voll = {f"2026-01-{i:02d}": float(i) for i in range(1, 21)}
+    with testdb.transaction():
+        db.beobachtungen_schreiben(testdb, {rid: _s(voll)}, ersetzen=True)
+    with testdb.transaction():
+        bericht = db.beobachtungen_schreiben(testdb, {rid: _s({"2026-01-20": 20.0})}, ersetzen=True)
+    assert "warnung" in bericht[rid]
+    assert len(db.reihen_laden(testdb, [rid])[rid]) == 20
+
+
+def test_eingabe_aaii(testdb):
+    db.migrieren(testdb)
+    with testdb.transaction():
+        db.eingabe_speichern(testdb, {"aaii:bullish": 40.1, "aaii:neutral": 30.0, "aaii:bearish": 29.9}, "2026-10-28", "test")
+        db.eingaben_uebernehmen(testdb)
+    s = db.reihen_laden(testdb, ["aaii:bullish"])["aaii:bullish"]
+    assert s.index[-1] == pd.Timestamp("2026-10-28") and s.iloc[-1] == 40.1
+
+
+def test_ergebnis_export_rundreise(testdb, ergebnis):
+    db.migrieren(testdb)
+    with testdb.transaction():
+        db.ergebnis_speichern(testdb, ergebnis["stichtag"], ergebnis, None)
+    d = datensaetze(testdb)
+    assert d["ampel"] == ergebnis["ampel"]
+    assert d["indikatoren"] == ergebnis["indikatoren"]
+    assert d["risiko"] == ergebnis["risiko"]
+    assert d["risiko_verlauf"] == ergebnis["risiko_verlauf"]
+    assert d["ampel_verlauf"] == ergebnis["ampel_verlauf"]
+    key = lambda r: (r["id"], r["datum"])
+    assert sorted(d["verlauf"], key=key) == sorted(ergebnis["verlauf"], key=key)
+    assert {r["reihe"] for r in d["sammelreihen"]} == {"putcall", "aaii", "breite"}
+    assert len(d["bewertung"]) > 20
