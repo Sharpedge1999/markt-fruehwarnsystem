@@ -1,0 +1,66 @@
+{
+ "schema": 1,
+ "erstellt": "2026-10-25T20:21:53Z",
+ "code": "d63406d27fb1958580764c4f7a5cb01559e1938b",
+ "lauf": {
+  "id": 2,
+  "status": "ok",
+  "ausloeser": "github-actions",
+  "gestartet": "2026-10-25T20:20:46Z",
+  "beendet": "2026-10-25T20:21:49Z",
+  "quellen": {
+   "fed": "ok",
+   "cboe": "ok",
+   "fred": "ok",
+   "oecd": "ok",
+   "finra": "ok",
+   "multpl": "ok",
+   "eingabe": "ok",
+   "alphavantage": "ok"
+  }
+ },
+ "stichtag": "2026-10-25",
+ "veraltete_reihen": [],
+ "datensaetze": {
+  "ampel": {
+   "datei": "ampel.json",
+   "zeilen": 4,
+   "sha256": "06406975d4562a9aeb1f1e4ba3f3b79cd3049d5e6375a5628bd33bd762de67a5"
+  },
+  "indikatoren": {
+   "datei": "indikatoren.json",
+   "zeilen": 20,
+   "sha256": "ed183c54674a654a5fbe2790f6f26987c37eb4a2eb428c7650c2ab02f913598f"
+  },
+  "verlauf": {
+   "datei": "verlauf.json",
+   "zeilen": 15801,
+   "sha256": "6366cc0e3a42c038b5aaa1c44483249fbd25ee90744e27e0abcff8be923f58d7"
+  },
+  "ampel_verlauf": {
+   "datei": "ampel_verlauf.json",
+   "zeilen": 467,
+   "sha256": "fdbbea33f35d4bd975e729b687e2cd31c794569a766273ab900de01096eb7755"
+  },
+  "sammelreihen": {
+   "datei": "sammelreihen.json",
+   "zeilen": 6273,
+   "sha256": "76fedd5d2db76f3aea869f2d82cc49fc9116f760443aee02bc813d38e8a2c7bf"
+  },
+  "risiko": {
+   "datei": "risiko.json",
+   "zeilen": 7,
+   "sha256": "734c4ebd3df4031c037aece9e82129fe36e190ea7d9201e9660f3c5db21af658"
+  },
+  "risiko_verlauf": {
+   "datei": "risiko_verlauf.json",
+   "zeilen": 502,
+   "sha256": "ee87b66ffeb407c0d2a85e689d964d4a14cf98ee6b6347245a04c20d6a64bfff"
+  },
+  "bewertung": {
+   "datei": "bewertung.json",
+   "zeilen": 23,
+   "sha256": "74ca3e8bf46abbae8cb04031b15c5d3eb97e63eb96b501d646d79f4ed0de4f3d"
+  }
+ }
+}
