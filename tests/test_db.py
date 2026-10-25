@@ -1,4 +1,5 @@
 """Datenbanktests gegen ein echtes PostgreSQL (TEST_DATABASE_URL, z. B. der Service-Container in CI)."""
+import datetime as dt
 import json
 import os
 
@@ -96,8 +97,12 @@ def test_export_mit_manifest_besteht_pruefung(testdb, ergebnis, tmp_path):
     assert set(m["datensaetze"]) == set(DATENSAETZE)
     assert m["lauf"]["id"] == lauf_id and m["lauf"]["status"] == "ok"
     assert m["stichtag"] == ergebnis["stichtag"]
-    assert lieferung.pruefen(str(tmp_path)) == []
+    # Die Prüfung zum Stichtag der Testdaten (25.10.2026, Berliner Zeit) lässt die Lieferung durch; das
+    # Alter wird gegen den echten Erstellzeitpunkt gerechnet, darum nur Stichtag und Inhalt prüfen.
+    jetzt = dt.datetime(2026, 10, 25, 10, 0, tzinfo=dt.timezone.utc)
+    gruende = lieferung.pruefen(str(tmp_path), jetzt)
+    assert [g for g in gruende if "Stunden alt" not in g and "Zukunft" not in g] == []
     # Ein fehlgeschlagener Lauf sperrt die Veröffentlichung
     db.lauf_beenden(testdb, db.lauf_starten(testdb, "test"), "fehler", None, None, "Abbruch")
     exportieren(testdb, str(tmp_path))
-    assert any("Status" in g for g in lieferung.pruefen(str(tmp_path)))
+    assert any("Status" in g for g in lieferung.pruefen(str(tmp_path), jetzt))

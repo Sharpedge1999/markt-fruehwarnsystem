@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """Prüfen und Vergleichen der Dashboard-Lieferung. Nur Standardbibliothek.
 
-Die Datei wird von GitHub Actions auf den Branch `daten` kopiert (werkzeuge/lieferung.py), damit die
-geplante Claude-Aufgabe sie ohne Installation ausführen kann:
+GitHub Actions liefert die Datensätze auf den Branch `daten` (dashboard/). Die geplante Claude-Aufgabe
+holt dieses Skript aus `main` – nicht aus `daten`, damit die Lieferung nicht ihr eigenes Prüfwerkzeug
+mitbringt – und führt es ohne Installation aus:
 
-    python3 lieferung.py pruefen <ordner>              # Manifest prüfen; Exit 0 = veröffentlichen erlaubt
-    python3 lieferung.py vergleichen <alt> <neu>       # Markdown-Bericht: Dashboard (alt) vs. Lieferung (neu)
+    python3 lieferung.py pruefen <lieferung>                      # Exit 0 = veröffentlichen erlaubt
+    python3 lieferung.py vergleichen <dashboard> <lieferung>      # Markdown-Bericht auf stdout
+    python3 lieferung.py bericht <dashboard> <lieferung> <ordner> # Prüfung + Vergleich als <ordner>/<Datum>.md;
+                                                                  # gibt nur eine Zusammenfassungszeile aus
 
 `pruefen` entscheidet deterministisch, ob veröffentlicht wird; die Aufgabe übernimmt das Ergebnis nur.
+`bericht` schreibt den vollständigen Bericht direkt in die Datei, damit Inhalte aus dem Dashboard nicht
+in den Kontext des Sprachmodells gelangen.
 """
 from __future__ import annotations
 
@@ -19,8 +24,9 @@ import os
 import sys
 
 MANIFEST_SCHEMA = 1
-MAX_ALTER_STUNDEN = 30          # älter = gestern nicht gelaufen; dann nicht veröffentlichen
+MAX_ALTER_STUNDEN = 30          # Schutz gegen alte Zeitstempel; maßgeblich ist der Stichtag (= heute)
 ERLAUBTE_STATUS = {"ok", "teilweise"}
+ZEITZONE = "Europe/Berlin"
 
 # Datensätze, die die geplante Aufgabe täglich veröffentlicht, und ihr Schlüssel je Zeile.
 # bewertung ändert sich nur nach einem neuen Rücktest und wird nicht täglich veröffentlicht.
@@ -36,11 +42,21 @@ SCHLUESSEL = {
 BEISPIELE = 8  # Abweichungen, die je Datensatz im Bericht ausgeschrieben werden
 
 
+def heute_berlin(jetzt: dt.datetime | None = None) -> dt.date:
+    jetzt = jetzt or dt.datetime.now(dt.timezone.utc)
+    try:
+        from zoneinfo import ZoneInfo
+        return jetzt.astimezone(ZoneInfo(ZEITZONE)).date()
+    except Exception:  # ohne Zeitzonendaten: UTC-Datum (morgens identisch mit dem Berliner Datum)
+        return jetzt.astimezone(dt.timezone.utc).date()
+
+
 # ---------------------------------------------------------------------------
 # Manifest prüfen
 # ---------------------------------------------------------------------------
 def pruefen(ordner: str, jetzt: dt.datetime | None = None) -> list[str]:
-    """Liefert die Liste der Gründe gegen eine Veröffentlichung; leer heißt: veröffentlichen erlaubt."""
+    """Liefert die Liste der Gründe gegen eine Veröffentlichung; leer heißt: veröffentlichen erlaubt.
+    Veröffentlicht wird nur eine Lieferung vom heutigen Tag (Europe/Berlin) aus einem erfolgreichen Lauf."""
     jetzt = jetzt or dt.datetime.now(dt.timezone.utc)
     pfad = os.path.join(ordner, "manifest.json")
     try:
@@ -53,6 +69,9 @@ def pruefen(ordner: str, jetzt: dt.datetime | None = None) -> list[str]:
     lauf = m.get("lauf") or {}
     if lauf.get("status") not in ERLAUBTE_STATUS:
         gruende.append(f"letzter Lauf hat Status „{lauf.get('status')}“")
+    heute = heute_berlin(jetzt).isoformat()
+    if m.get("stichtag") != heute:
+        gruende.append(f"Stichtag {m.get('stichtag')} statt heute {heute}")
     try:
         erstellt = dt.datetime.strptime(m["erstellt"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
         alter = (jetzt - erstellt).total_seconds() / 3600
@@ -70,7 +89,7 @@ def pruefen(ordner: str, jetzt: dt.datetime | None = None) -> list[str]:
             continue
         try:
             inhalt = open(os.path.join(ordner, eintrag["datei"]), "rb").read()
-        except OSError:
+        except (OSError, KeyError, TypeError):
             gruende.append(f"{name}: Datei {eintrag.get('datei')} fehlt")
             continue
         if hashlib.sha256(inhalt).hexdigest() != eintrag.get("sha256"):
@@ -85,11 +104,17 @@ def pruefen(ordner: str, jetzt: dt.datetime | None = None) -> list[str]:
 # ---------------------------------------------------------------------------
 def _zeilen(pfad: str) -> list[dict]:
     daten = json.load(open(pfad, encoding="utf-8"))
-    return daten.get("rows", []) if isinstance(daten, dict) else daten
+    if isinstance(daten, dict) and isinstance(daten.get("rows"), list):
+        return daten["rows"]
+    if isinstance(daten, list):
+        return daten
+    raise ValueError(f"unbekanntes Format in {os.path.basename(pfad)}")
 
 
 def _gleich(a, b) -> bool:
-    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):
+    if isinstance(a, bool) or isinstance(b, bool):
+        return type(a) is type(b) and a == b
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
         return math.isclose(a, b, rel_tol=0, abs_tol=1e-9)
     return a == b
 
@@ -104,7 +129,12 @@ def vergleiche_datensatz(alt: list[dict], neu: list[dict], schluessel: tuple[str
         for f in sorted(set(a[k]) | set(n[k])):
             if not _gleich(a[k].get(f), n[k].get(f)):
                 felder.append((k, f, a[k].get(f), n[k].get(f)))
-    return dict(zeilen_alt=len(a), zeilen_neu=len(n), nur_alt=nur_alt, nur_neu=nur_neu, felder=felder)
+    return dict(zeilen_alt=len(alt), zeilen_neu=len(neu), doppelt_alt=len(alt) - len(a), doppelt_neu=len(neu) - len(n),
+                nur_alt=nur_alt, nur_neu=nur_neu, felder=felder)
+
+
+def _abweichend(r: dict) -> bool:
+    return bool(r["nur_alt"] or r["nur_neu"] or r["felder"] or r["doppelt_alt"] or r["doppelt_neu"])
 
 
 def _kurz(x, n=60) -> str:
@@ -117,20 +147,24 @@ def _schl(k: tuple) -> str:
 
 
 def vergleichen(alt_ordner: str, neu_ordner: str) -> tuple[bool, str]:
-    """Vergleicht die Dashboard-Datensätze (alt) mit der Lieferung (neu). Liefert (identisch, Markdown)."""
-    ergebnisse, fehlend = {}, []
+    """Vergleicht die Dashboard-Datensätze (alt) mit der Lieferung (neu). Liefert (identisch, Markdown).
+    Die erste Zeile des Markdown ist das Ergebnis und enthält keine Inhalte aus den Datensätzen."""
+    ergebnisse, fehlend = {}, {}
     for name, schluessel in SCHLUESSEL.items():
         pa, pn = os.path.join(alt_ordner, f"{name}.json"), os.path.join(neu_ordner, f"{name}.json")
         if not (os.path.exists(pa) and os.path.exists(pn)):
-            fehlend.append(name)
+            fehlend[name] = "Datei fehlt"
             continue
-        ergebnisse[name] = vergleiche_datensatz(_zeilen(pa), _zeilen(pn), schluessel)
-    abweichend = [k for k, r in ergebnisse.items() if r["nur_alt"] or r["nur_neu"] or r["felder"]]
+        try:
+            ergebnisse[name] = vergleiche_datensatz(_zeilen(pa), _zeilen(pn), schluessel)
+        except (OSError, ValueError) as e:
+            fehlend[name] = f"nicht lesbar ({type(e).__name__})"
+    abweichend = [k for k, r in ergebnisse.items() if _abweichend(r)]
     identisch = not abweichend and not fehlend
 
     z = []
     if identisch:
-        z.append("**Ergebnis: identisch** – alle 7 Datensätze stimmen Zeile für Zeile überein.")
+        z.append(f"**Ergebnis: identisch** – alle {len(SCHLUESSEL)} Datensätze stimmen Zeile für Zeile überein.")
     else:
         teile = []
         if abweichend:
@@ -140,7 +174,6 @@ def vergleichen(alt_ordner: str, neu_ordner: str) -> tuple[bool, str]:
         z.append("**Ergebnis: " + "; ".join(teile) + "**")
     z.append("")
 
-    # Kernwerte nebeneinander
     def wert(ordner, datei, zid, feld):
         try:
             for r in _zeilen(os.path.join(ordner, datei)):
@@ -158,19 +191,22 @@ def vergleichen(alt_ordner: str, neu_ordner: str) -> tuple[bool, str]:
                                     ("Stimmung", "ampel.json", "sentiment", "score"),
                                     ("Risiko ≥ 10 %", "risiko.json", "p10", "wert"),
                                     ("Risiko ≥ 20 %", "risiko.json", "p20", "wert")]:
-        z.append(f"| {label} | {wert(alt_ordner, datei, zid, feld)} | {wert(neu_ordner, datei, zid, feld)} |")
+        z.append(f"| {label} | {_kurz(wert(alt_ordner, datei, zid, feld))} | {_kurz(wert(neu_ordner, datei, zid, feld))} |")
     z.append("")
 
-    z += ["| Datensatz | Zeilen Dashboard | Zeilen Lieferung | nur Dashboard | nur Lieferung | abweichende Felder |",
-          "|---|---|---|---|---|---|"]
+    z += ["| Datensatz | Zeilen Dashboard | Zeilen Lieferung | doppelt | nur Dashboard | nur Lieferung | abweichende Felder |",
+          "|---|---|---|---|---|---|---|"]
     for name, r in ergebnisse.items():
-        z.append(f"| {name} | {r['zeilen_alt']} | {r['zeilen_neu']} | {len(r['nur_alt'])} | {len(r['nur_neu'])} | {len(r['felder'])} |")
-    for name in fehlend:
-        z.append(f"| {name} | – | – | – | – | Datei fehlt |")
+        z.append(f"| {name} | {r['zeilen_alt']} | {r['zeilen_neu']} | {r['doppelt_alt']} / {r['doppelt_neu']} | "
+                 f"{len(r['nur_alt'])} | {len(r['nur_neu'])} | {len(r['felder'])} |")
+    for name, grund in fehlend.items():
+        z.append(f"| {name} | – | – | – | – | – | {grund} |")
 
     for name in abweichend:
         r = ergebnisse[name]
         z += ["", f"### {name}"]
+        if r["doppelt_alt"] or r["doppelt_neu"]:
+            z.append(f"- Doppelte Schlüssel: Dashboard {r['doppelt_alt']}, Lieferung {r['doppelt_neu']}")
         if r["nur_alt"]:
             z.append("- Nur im Dashboard: " + ", ".join(_schl(k) for k in r["nur_alt"][:BEISPIELE])
                      + (f" … (+{len(r['nur_alt']) - BEISPIELE})" if len(r["nur_alt"]) > BEISPIELE else ""))
@@ -184,6 +220,20 @@ def vergleichen(alt_ordner: str, neu_ordner: str) -> tuple[bool, str]:
     return identisch, "\n".join(z) + "\n"
 
 
+def bericht(alt_ordner: str, neu_ordner: str, ziel_ordner: str, jetzt: dt.datetime | None = None) -> tuple[str, str]:
+    """Schreibt Prüfung und Vergleich als <ziel_ordner>/<Datum>.md. Liefert (Pfad, Zusammenfassungszeile)."""
+    datum = heute_berlin(jetzt).isoformat()
+    gruende = pruefen(neu_ordner, jetzt)
+    manifest = "MANIFEST OK" if not gruende else "MANIFEST FEHLER: " + "; ".join(gruende)
+    _, md = vergleichen(alt_ordner, neu_ordner)
+    os.makedirs(ziel_ordner, exist_ok=True)
+    pfad = os.path.join(ziel_ordner, f"{datum}.md")
+    with open(pfad, "w", encoding="utf-8") as fh:
+        fh.write(f"# Vergleich {datum}\n\nManifest: {manifest}\n\n{md}")
+    ergebnis = md.splitlines()[0].replace("**", "")
+    return pfad, f"Probelauf {datum}: {ergebnis}; {manifest}"
+
+
 def main(argv: list[str]) -> int:
     if len(argv) == 2 and argv[0] == "pruefen":
         gruende = pruefen(argv[1])
@@ -195,8 +245,12 @@ def main(argv: list[str]) -> int:
               f"erstellt {m.get('erstellt')}")
         return 0
     if len(argv) == 3 and argv[0] == "vergleichen":
-        _, bericht = vergleichen(argv[1], argv[2])
-        print(bericht, end="")
+        _, md = vergleichen(argv[1], argv[2])
+        print(md, end="")
+        return 0
+    if len(argv) == 4 and argv[0] == "bericht":
+        _, zeile = bericht(argv[1], argv[2], argv[3])
+        print(zeile)
         return 0
     print(__doc__, file=sys.stderr)
     return 2

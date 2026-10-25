@@ -31,11 +31,13 @@
 **Ziel (ADR 0001, [docs/adr/0001-neon-nur-fuer-actions.md](../docs/adr/0001-neon-nur-fuer-actions.md)):**
 
 1. GitHub Actions rechnet, schreibt in die Datenbank und liefert die Dashboard-Datensätze samt
-   Manifest auf den Branch `daten` (`dashboard/`, `werkzeuge/lieferung.py`).
-2. Die geplante Aufgabe „Markt-Frühwarnsystem veröffentlichen“ liest nur diesen Branch. Sie prüft das
-   Manifest mit `lieferung.py pruefen`, lädt die Dateien als Assets hoch und aktualisiert die
-   `datasets/*`-Dokumente. Sie rechnet nicht, liest keine fremden Webseiten und hat keinen
-   Datenbankzugang. Prompt: [veroeffentlicher.md](veroeffentlicher.md).
+   Manifest auf den Branch `daten` (Ordner `dashboard/`).
+2. Die geplante Aufgabe „Markt-Frühwarnsystem veröffentlichen“ liest diesen Branch.
+   - Sie prüft das Manifest mit `src/fruehwarn/lieferung.py` aus `main`. Veröffentlicht wird nur eine
+     Lieferung vom heutigen Tag aus einem erfolgreichen Lauf mit stimmenden Prüfsummen.
+   - Dann lädt sie die Dateien als Assets hoch und aktualisiert die `datasets/*`-Dokumente.
+   - Sie rechnet nicht, liest keine fremden Webseiten und hat keinen Datenbankzugang.
+   - Prompt: [veroeffentlicher.md](veroeffentlicher.md).
 3. Damit gibt es nur noch eine Rechenlogik (dieses Repo) und eine Datenhaltung (PostgreSQL).
 4. AAII-Werte kommen über den Workflow „AAII erfassen“ (Formular in GitHub Actions).
 
@@ -45,7 +47,7 @@ nicht erreichbar (getestet 25.10.2026), und jeder andere Weg bräuchte Zugangsda
 ## Parallelbetrieb und Gate 1
 
 - **Probelauf:** Seit 25.10.2026 läuft der Veröffentlicher im Modus PROBELAUF.
-  - Täglich um 08:10 Uhr vergleicht er das Dashboard (gefüllt von der alten Aufgabe um 07:40 Uhr)
+  - Täglich um 08:40 Uhr vergleicht er das Dashboard (gefüllt von der alten Aufgabe um 07:40 Uhr)
     mit der Lieferung.
   - Den Bericht legt er auf dem Branch `daten` unter `vergleich/<Datum>.md` ab. Das Dashboard
     ändert er nicht.

@@ -63,12 +63,12 @@ Betrieb mit Neon und GitHub Actions: siehe [docs/einrichtung.md](docs/einrichtun
 
 | Befehl | Wirkung |
 |---|---|
-| `fruehwarn init-db` | Schema anlegen bzw. migrieren, Startdaten laden, Rechte der Leserolle setzen |
+| `fruehwarn init-db` | Schema anlegen bzw. migrieren, Startdaten laden (eine Leserolle wird laut ADR 0001 nicht angelegt) |
 | `fruehwarn lauf [--nur fred cboe] [--stichtag JJJJ-MM-TT]` | Tägliches Update |
 | `fruehwarn laden` / `fruehwarn berechnen` | Die beiden Schritte einzeln |
 | `fruehwarn export --out DIR` | Dashboard-Datensätze als JSON plus `manifest.json` (Lauf, Stichtag, Prüfsummen) |
 | `fruehwarn aaii --datum … --bullisch … --neutral … --baerisch …` | AAII-Wochenwerte erfassen (geprüft: Mittwoch, Summe ≈ 100); im Betrieb über den Workflow „AAII erfassen“ |
-| `python3 src/fruehwarn/lieferung.py pruefen DIR` / `vergleichen ALT NEU` | Lieferung prüfen bzw. mit dem Dashboard vergleichen (nur Standardbibliothek) |
+| `python3 src/fruehwarn/lieferung.py pruefen DIR` / `vergleichen ALT NEU` / `bericht ALT NEU ORDNER` | Lieferung prüfen, mit dem Dashboard vergleichen bzw. beides als Datei ablegen (nur Standardbibliothek) |
 | `fruehwarn bewertung research/ergebnisse/bewertung.json` | Neues Bewährungs-Rating übernehmen |
 | `fruehwarn status [--markdown]` | Bericht über den letzten Lauf |
 

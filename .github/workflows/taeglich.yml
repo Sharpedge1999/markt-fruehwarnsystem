@@ -18,10 +18,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
-      contents: write   # nur für die Lieferung auf den Branch daten
+      contents: write   # nur für die Lieferung auf den Branch daten; das Token erhält nur dieser Schritt
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
+      TZ: Europe/Berlin   # Stichtag = Berliner Datum, wie es der Veröffentlicher prüft
     steps:
       - name: Datenbank eingerichtet?
         run: |
@@ -30,46 +31,66 @@ jobs:
             exit 1
           fi
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false   # kein Schreib-Token für Installation und Datenabruf
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
           cache: pip
       - name: Installieren
+        id: install
         run: pip install -r requirements.txt && pip install -e . --no-deps
       - name: Schema aktualisieren
         run: fruehwarn init-db
       - name: Laden, berechnen, speichern
         run: fruehwarn lauf --ausloeser github-actions
-      - name: Datensätze auf Branch daten liefern
-        # Läuft nur nach erfolgreichem Lauf. Fällt die Lieferung aus, bleibt das Manifest alt und der
-        # Veröffentlicher (geplante Claude-Aufgabe) übernimmt nichts (ADR 0001).
+      - name: Datensätze exportieren und prüfen
+        run: |
+          fruehwarn export --out "$RUNNER_TEMP/export"
+          python3 src/fruehwarn/lieferung.py pruefen "$RUNNER_TEMP/export"
+      - name: Auf Branch daten liefern
+        # Nur von main. Fällt die Lieferung aus, bleibt das Manifest alt und der Veröffentlicher
+        # übernimmt nichts (ADR 0001). Dieser Schritt führt nur git aus und bekommt als einziger das Token.
+        if: github.ref == 'refs/heads/main'
+        env:
+          LIEFER_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          export_dir="$RUNNER_TEMP/export"
-          ziel="$RUNNER_TEMP/daten"
-          fruehwarn export --out "$export_dir"
+          basis=$(printf 'x-access-token:%s' "$LIEFER_TOKEN" | base64 -w0)
+          echo "::add-mask::$basis"
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+                 GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $basis"
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if git ls-remote --exit-code --heads origin daten > /dev/null; then
-            git fetch --depth 1 origin daten
-            git worktree add -B daten "$ziel" FETCH_HEAD
+          ziel="$RUNNER_TEMP/daten"
+
+          set +e
+          git ls-remote --exit-code --heads origin daten > /dev/null
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ]; then
+            git fetch -q --depth 1 origin +daten:refs/remotes/origin/daten
+            git worktree add -q -B daten "$ziel" refs/remotes/origin/daten
+          elif [ "$rc" -eq 2 ]; then
+            echo "Branch daten existiert noch nicht – wird angelegt."
+            git worktree add -q --orphan -b daten "$ziel"
           else
-            git worktree add --orphan -b daten "$ziel"
+            echo "::error::Branch daten nicht abfragbar (git ls-remote Exit $rc)."
+            exit 1
           fi
-          mkdir -p "$ziel/dashboard" "$ziel/werkzeuge"
-          cp "$export_dir"/*.json "$ziel/dashboard/"
-          cp src/fruehwarn/lieferung.py "$ziel/werkzeuge/"
-          cd "$ziel"
-          python3 werkzeuge/lieferung.py pruefen dashboard
-          stichtag=$(python3 -c "import json; print(json.load(open('dashboard/manifest.json'))['stichtag'])")
-          git add dashboard werkzeuge
-          git commit -q -m "Daten: Stichtag $stichtag (Lauf ${GITHUB_RUN_ID})"
-          if ! git push -q origin HEAD:daten; then
-            git fetch origin daten
-            git rebase FETCH_HEAD
-            git push -q origin HEAD:daten
+
+          mkdir -p "$ziel/dashboard"
+          cp "$RUNNER_TEMP"/export/*.json "$ziel/dashboard/"
+          stichtag=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['stichtag'])" "$ziel/dashboard/manifest.json")
+          git -C "$ziel" add dashboard
+          git -C "$ziel" commit -q -m "Daten: Stichtag $stichtag (Lauf ${GITHUB_RUN_ID})"
+          # Gepusht wird aus dem Hauptverzeichnis; Branches teilen sich alle Worktrees.
+          if ! git push -q origin daten; then
+            git fetch -q origin +daten:refs/remotes/origin/daten
+            git -C "$ziel" rebase -q refs/remotes/origin/daten
+            git push -q origin daten
           fi
           echo "Geliefert auf Branch daten: Stichtag $stichtag" >> "$GITHUB_STEP_SUMMARY"
       - name: Bericht
-        if: always()
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: fruehwarn status --markdown >> "$GITHUB_STEP_SUMMARY"

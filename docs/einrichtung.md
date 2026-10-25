@@ -30,9 +30,13 @@ Unter *Settings → Secrets and variables → Actions → New repository secret*
 1. legt das Schema an (`fruehwarn init-db`) und lädt die Startdaten aus `src/fruehwarn/seed/`: Put-Call
    ab 2006, AAII ab Mai 2026, RSP/SPY ab 2003 und das Bewährungs-Rating,
 2. lädt alle Quellen, berechnet Ampel, Stimmung und Risiko und speichert den Tagesstand,
-3. liefert die Dashboard-Datensätze samt `manifest.json` auf den Branch `daten`
-   (`dashboard/`, dazu `werkzeuge/lieferung.py` zum Prüfen und Vergleichen),
+3. exportiert die Dashboard-Datensätze samt `manifest.json`, prüft sie mit
+   `src/fruehwarn/lieferung.py` und liefert sie auf den Branch `daten` (Ordner `dashboard/`). Das
+   Schreibrecht hat nur dieser letzte Schritt; geliefert wird nur aus `main`.
 4. schreibt einen Bericht in die Zusammenfassung des Laufs (Quellen, veraltete Reihen).
+
+Der Stichtag ist das Berliner Datum (`TZ=Europe/Berlin` im Workflow). Der Veröffentlicher übernimmt nur
+eine Lieferung mit dem Stichtag „heute“.
 
 Danach läuft der Workflow automatisch Montag bis Samstag um 05:10 UTC, also 06:10 Uhr MEZ bzw.
 07:10 Uhr MESZ. Schlägt ein Lauf fehl, schickt GitHub eine E-Mail. Fällt nur eine Quelle aus, läuft
@@ -53,6 +57,15 @@ Die AAII-Umfrage erscheint donnerstags auf <https://www.aaii.com/sentimentsurvey
 
 Ein falscher Wert wird korrigiert, indem man dieselbe Woche einfach erneut erfasst. Fällt eine Woche
 aus, rechnet der Angst-und-Gier-Index mit den übrigen Bausteinen weiter.
+
+Wurde eine Woche mit falschem Datum erfasst (ein anderer, aber gültiger Mittwoch), muss der Eintrag
+im Neon **SQL Editor** gelöscht werden. Er steht dann sowohl in `eingabe` als auch in `beobachtung`;
+jede Löschung protokolliert `beobachtung_revision`:
+
+```sql
+delete from eingabe     where reihe_id like 'aaii:%' and datum = 'JJJJ-MM-TT';
+delete from beobachtung where reihe_id like 'aaii:%' and datum = 'JJJJ-MM-TT';
+```
 
 ## 4. Lesezugang für das Claude-Dashboard
 

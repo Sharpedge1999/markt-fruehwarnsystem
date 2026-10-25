@@ -54,9 +54,9 @@ jobs:
           cache: pip
       - name: Installieren
         run: pip install -r requirements.txt && pip install -e . --no-deps
-      - name: Schema aktualisieren
-        run: fruehwarn init-db
+      # Kein init-db hier: Migrationen laufen nur im täglichen Update, nie parallel.
       - name: Prüfen und speichern
+        shell: bash   # mit pipefail: eine abgelehnte Eingabe macht den Lauf rot, trotz tee
         run: |
           fruehwarn aaii --datum "$AAII_DATUM" --bullisch "$AAII_BULLISCH" --neutral "$AAII_NEUTRAL" \
             --baerisch "$AAII_BAERISCH" --quelle github-formular | tee -a "$GITHUB_STEP_SUMMARY"
