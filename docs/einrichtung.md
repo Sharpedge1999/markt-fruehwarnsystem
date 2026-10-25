@@ -54,6 +54,10 @@ create role dashboard_leser with login password '<mindestens 20 zufällige Zeich
 - Den Verbindungsstring dieser Rolle (Benutzer `dashboard_leser`, sonst wie oben) bekommt die
   Claude-Aufgabe. Siehe [claude/README.md](../claude/README.md).
 
+> **Überholt durch ADR 0001 (25.10.2026):** Die Rolle `dashboard_leser` wird nicht angelegt. Nur
+> GitHub Actions verbindet sich mit Neon; die Claude-Aufgabe liest die Datensätze aus dem Repo.
+> Siehe [adr/0001-neon-nur-fuer-actions.md](adr/0001-neon-nur-fuer-actions.md).
+
 ## Lokal entwickeln
 
 ```bash

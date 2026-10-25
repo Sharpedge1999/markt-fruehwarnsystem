@@ -42,7 +42,7 @@ Frühwarnindikatoren für Korrekturen am US-Aktienmarkt: täglich aktualisiert, 
 | `research/` | Rücktest, Bewährungs-Rating, verworfenes Regressionsmodell, Aufbau der Put-Call-Historie |
 | `web/` | Dashboard-Seite (`build_page.py` → `index.html`) und lokale Vorschau |
 | `claude/` | Wie das Claude-Dashboard und die geplante Aufgabe angebunden sind |
-| `docs/` | Einrichtung (Neon, GitHub), Datenmodell, Methodik |
+| `docs/` | Einrichtung (Neon, GitHub), Datenmodell, Methodik, Architekturentscheidungen (`adr/`) |
 | `tests/` | Regeln, Regressionstest gegen den Dashboard-Stand, Datenbanktests |
 
 ## Schnellstart lokal

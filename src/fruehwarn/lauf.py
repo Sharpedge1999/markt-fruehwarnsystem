@@ -8,7 +8,7 @@ import psycopg
 
 from . import db
 from .berechnung import berechne
-from .quellen import QUELLEN
+from .quellen import QUELLEN, maskieren
 
 
 def laden(conn: psycopg.Connection, nur: list[str] | None = None) -> dict[str, dict]:
@@ -24,9 +24,11 @@ def laden(conn: psycopg.Connection, nur: list[str] | None = None) -> dict[str, d
             with conn.transaction():
                 reihen = db.beobachtungen_schreiben(conn, daten, q.ersetzen)
             status = "teilweise" if teilfehler else "ok"
-            bericht[q.name] = dict(status=status, reihen=reihen, fehler=teilfehler or None, pflicht=q.pflicht)
+            teilfehler = {k: maskieren(v) for k, v in teilfehler.items()} if teilfehler else None
+            bericht[q.name] = dict(status=status, reihen=reihen, fehler=teilfehler, pflicht=q.pflicht)
         except Exception as e:
-            bericht[q.name] = dict(status="fehler", fehler=str(e)[:500], pflicht=q.pflicht)
+            # erst maskieren, dann kürzen: sonst könnte ein abgeschnittener Schlüsselrest stehen bleiben
+            bericht[q.name] = dict(status="fehler", fehler=maskieren(e)[:500], pflicht=q.pflicht)
         bericht[q.name]["sekunden"] = round(time.time() - t0, 1)
         print(f"  {q.name:<13} {bericht[q.name]['status']:<10} {bericht[q.name]['sekunden']:>6} s"
               + (f"  {bericht[q.name]['fehler']}" if bericht[q.name]["status"] != "ok" else ""), flush=True)
@@ -57,5 +59,5 @@ def taeglich(conn: psycopg.Connection, ausloeser: str = "manuell", nur: list[str
         db.lauf_beenden(conn, lauf_id, status, quellen, erg["zusammenfassung"])
         return dict(lauf_id=lauf_id, status=status, ausfall=ausfall, quellen=quellen, zusammenfassung=erg["zusammenfassung"])
     except Exception:
-        db.lauf_beenden(conn, lauf_id, "fehler", quellen, None, traceback.format_exc()[-4000:])
+        db.lauf_beenden(conn, lauf_id, "fehler", quellen, None, maskieren(traceback.format_exc())[-4000:])
         raise

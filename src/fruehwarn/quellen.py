@@ -12,6 +12,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import subprocess
 import time
 from dataclasses import dataclass, field
@@ -22,6 +23,17 @@ import pandas as pd
 
 class AbrufFehler(RuntimeError):
     pass
+
+
+_SCHLUESSEL_PARAMETER = re.compile(r"(?i)(apikey=)[^&\s\"']+")
+
+
+def maskieren(text) -> str:
+    """Entfernt API-Schlüssel aus Texten, bevor sie in Fehlermeldungen, Protokoll oder Datenbank landen.
+    Erfasst den URL-Parameter `apikey=` und den tatsächlichen Wert aus ALPHAVANTAGE_API_KEY."""
+    text = _SCHLUESSEL_PARAMETER.sub(r"\1***", str(text))
+    schluessel = os.environ.get("ALPHAVANTAGE_API_KEY", "").strip()
+    return text.replace(schluessel, "***") if schluessel else text
 
 
 def get(url: str, tries: int = 4, fatal: bool = True) -> bytes | None:
@@ -36,7 +48,7 @@ def get(url: str, tries: int = 4, fatal: bool = True) -> bytes | None:
         if i < tries - 1:
             time.sleep(3 * (i + 1))
     if fatal:
-        raise AbrufFehler(f"{url}: {letzter}")
+        raise AbrufFehler(maskieren(f"{url}: {letzter}"))
     return None
 
 

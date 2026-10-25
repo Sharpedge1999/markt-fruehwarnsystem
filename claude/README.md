@@ -24,18 +24,18 @@
 **Heute:**
 
 - Läuft Mo–Sa 07:40 Uhr (Berlin).
-- Rechnet mit einer eingebetteten Komplettversion des Skripts, logisch identisch mit
-  `berechnung.py`, und lädt das Ergebnis ins Dashboard.
+- Rechnet mit einer eingebetteten Komplettversion des Skripts (Kopie der Logik aus
+  `berechnung.py`, nicht automatisch geprüft) und lädt das Ergebnis ins Dashboard.
 - Daten liegen dabei nur als Dateien am Dashboard.
 
-**Ziel, sobald Neon und GitHub Actions laufen:**
+**Ziel (ADR 0001, [docs/adr/0001-neon-nur-fuer-actions.md](../docs/adr/0001-neon-nur-fuer-actions.md)):**
 
-1. GitHub Actions rechnet um 05:10 UTC und schreibt in die Datenbank.
-2. Die Claude-Aufgabe (07:40 Uhr) verbindet sich mit der Rolle `dashboard_leser` und führt dann aus:
-   - `export.py` → 8 JSON-Dateien → Upload als Assets → Batch-Update der `datasets/*`-Dokumente
-   - holt die AAII-Werte der Woche per WebFetch und trägt sie in `eingabe` ein. Die Rolle darf nur
-     dort schreiben; der nächste Actions-Lauf übernimmt die Werte.
+1. GitHub Actions rechnet, schreibt in die Datenbank und liefert die Dashboard-Datensätze samt
+   Manifest ins Repo.
+2. Die Claude-Aufgabe liest nur aus dem Repo und prüft das Manifest. Danach lädt sie die Dateien als
+   Assets hoch und aktualisiert die `datasets/*`-Dokumente. Sie rechnet nicht und hat keinen
+   Datenbankzugang.
 3. Damit gibt es nur noch eine Rechenlogik (dieses Repo) und eine Datenhaltung (PostgreSQL).
 
-Beim Umstellen zu prüfen: Erreicht die Cloud-Umgebung der Claude-Aufgabe Neon direkt über Port 5432?
-Falls nicht, bekommt `export.py` einen zweiten Zugangsweg über Neons HTTP-Schnittstelle (Port 443).
+Ein direkter Zugriff der Claude-Aufgabe auf Neon ist verworfen: Port 5432 ist aus der Claude-Cloud
+nicht erreichbar (getestet 25.10.2026), und jeder andere Weg bräuchte Zugangsdaten in der Aufgabe.
