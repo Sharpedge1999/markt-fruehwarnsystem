@@ -8,9 +8,7 @@ import os
 import sys
 
 from . import db, lauf
-from .export import exportieren
-
-FRISTEN = {"täglich": 7, "wöchentlich": 16, "monatlich": 80, "quartalsweise": 270}  # Tage bis „veraltet“
+from .export import FRISTEN, exportieren
 
 
 def _status(conn, markdown: bool) -> str:
@@ -53,6 +51,46 @@ def _status(conn, markdown: bool) -> str:
     return "\n".join(z)
 
 
+AAII_MAX_ALTER_TAGE = 120  # ältere Wochen sind fast sicher ein Tippfehler im Jahr
+
+
+def _prozent(text: str, name: str) -> float:
+    """Liest einen Prozentwert; akzeptiert Komma oder Punkt und ein angehängtes %."""
+    roh = str(text).strip().rstrip("%").strip().replace(",", ".")
+    try:
+        wert = float(roh)
+    except ValueError:
+        raise ValueError(f"{name}: „{text}“ ist keine Zahl") from None
+    if not 0 <= wert <= 100:
+        raise ValueError(f"{name}: {wert} liegt nicht zwischen 0 und 100")
+    return wert
+
+
+def aaii_pruefen(datum: str, bullisch: str, neutral: str, baerisch: str,
+                 heute: dt.date | None = None) -> tuple[str, dict[str, float]]:
+    """Prüft eine AAII-Wocheneingabe, bevor sie gespeichert wird. Wirft ValueError mit Klartext.
+
+    Das Datum ist der Wochenstichtag der Umfrage, ein Mittwoch (so stehen alle bisherigen Werte in
+    der Datenbank). Es darf nicht in der Zukunft und nicht länger als AAII_MAX_ALTER_TAGE zurück liegen."""
+    heute = heute or dt.date.today()
+    try:
+        tag = dt.date.fromisoformat(str(datum).strip())
+    except ValueError:
+        raise ValueError(f"Datum „{datum}“ hat nicht das Format JJJJ-MM-TT") from None
+    if tag.weekday() != 2:
+        raise ValueError(f"{tag} ist kein Mittwoch; AAII nennt als Wochenstichtag den Mittwoch")
+    if tag > heute:
+        raise ValueError(f"{tag} liegt in der Zukunft")
+    if (heute - tag).days > AAII_MAX_ALTER_TAGE:
+        raise ValueError(f"{tag} liegt mehr als {AAII_MAX_ALTER_TAGE} Tage zurück – Jahr prüfen")
+    werte = {"aaii:bullish": _prozent(bullisch, "Bullisch"), "aaii:neutral": _prozent(neutral, "Neutral"),
+             "aaii:bearish": _prozent(baerisch, "Bärisch")}
+    summe = sum(werte.values())
+    if not 99 <= summe <= 101:
+        raise ValueError(f"Summe {summe:.1f} statt rund 100 – bitte Werte prüfen")
+    return tag.isoformat(), werte
+
+
 def main(argv: list[str] | None = None) -> int:
     db.lade_env()
     p = argparse.ArgumentParser(prog="fruehwarn", description="Markt-Frühwarnsystem")
@@ -69,16 +107,22 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("export", help="Dashboard-Datensätze als JSON schreiben")
     s.add_argument("--out", default="export")
     s = sub.add_parser("aaii", help="AAII-Umfragewerte einer Woche erfassen")
-    s.add_argument("--datum", required=True, help="Wochenstichtag der Umfrage (YYYY-MM-DD)")
-    s.add_argument("--bullisch", type=float, required=True)
-    s.add_argument("--neutral", type=float, required=True)
-    s.add_argument("--baerisch", type=float, required=True)
+    s.add_argument("--datum", required=True, help="Wochenstichtag der Umfrage, ein Mittwoch (YYYY-MM-DD)")
+    s.add_argument("--bullisch", required=True, help="Prozent, Komma oder Punkt")
+    s.add_argument("--neutral", required=True)
+    s.add_argument("--baerisch", required=True)
     s.add_argument("--quelle", default="manuell")
     s = sub.add_parser("bewertung", help="Bewährung der Indikatoren aus research/ übernehmen")
     s.add_argument("datei")
     s = sub.add_parser("status", help="Letzten Lauf und Datenstand anzeigen")
     s.add_argument("--markdown", action="store_true")
     a = p.parse_args(argv)
+
+    if a.befehl == "aaii":  # vor dem Verbindungsaufbau prüfen, damit Tippfehler sofort auffallen
+        try:
+            aaii_datum, aaii_werte = aaii_pruefen(a.datum, a.bullisch, a.neutral, a.baerisch)
+        except ValueError as e:
+            raise SystemExit(f"Eingabe abgelehnt: {e}.")
 
     with db.verbinden() as conn:
         if a.befehl == "init-db":
@@ -97,14 +141,11 @@ def main(argv: list[str] | None = None) -> int:
         elif a.befehl == "export":
             print(json.dumps(exportieren(conn, a.out)))
         elif a.befehl == "aaii":
-            summe = a.bullisch + a.neutral + a.baerisch
-            if not 99 <= summe <= 101:
-                raise SystemExit(f"Summe {summe:.1f} statt rund 100 – bitte Werte prüfen.")
-            dt.date.fromisoformat(a.datum)
             with conn.transaction():
-                db.eingabe_speichern(conn, {"aaii:bullish": a.bullisch, "aaii:neutral": a.neutral,
-                                            "aaii:bearish": a.baerisch}, a.datum, a.quelle)
-            print(f"AAII {a.datum} erfasst; wird beim nächsten Lauf übernommen.")
+                db.eingabe_speichern(conn, aaii_werte, aaii_datum, a.quelle)
+            print(f"AAII {aaii_datum} erfasst (Bullisch {aaii_werte['aaii:bullish']:.1f} %, "
+                  f"Neutral {aaii_werte['aaii:neutral']:.1f} %, Bärisch {aaii_werte['aaii:bearish']:.1f} %); "
+                  "wird beim nächsten täglichen Lauf übernommen.")
         elif a.befehl == "bewertung":
             zeilen = json.load(open(a.datei, encoding="utf-8"))
             with conn.transaction():

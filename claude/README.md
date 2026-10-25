@@ -31,11 +31,27 @@
 **Ziel (ADR 0001, [docs/adr/0001-neon-nur-fuer-actions.md](../docs/adr/0001-neon-nur-fuer-actions.md)):**
 
 1. GitHub Actions rechnet, schreibt in die Datenbank und liefert die Dashboard-Datensätze samt
-   Manifest ins Repo.
-2. Die Claude-Aufgabe liest nur aus dem Repo und prüft das Manifest. Danach lädt sie die Dateien als
-   Assets hoch und aktualisiert die `datasets/*`-Dokumente. Sie rechnet nicht und hat keinen
-   Datenbankzugang.
+   Manifest auf den Branch `daten` (`dashboard/`, `werkzeuge/lieferung.py`).
+2. Die geplante Aufgabe „Markt-Frühwarnsystem veröffentlichen“ liest nur diesen Branch. Sie prüft das
+   Manifest mit `lieferung.py pruefen`, lädt die Dateien als Assets hoch und aktualisiert die
+   `datasets/*`-Dokumente. Sie rechnet nicht, liest keine fremden Webseiten und hat keinen
+   Datenbankzugang. Prompt: [veroeffentlicher.md](veroeffentlicher.md).
 3. Damit gibt es nur noch eine Rechenlogik (dieses Repo) und eine Datenhaltung (PostgreSQL).
+4. AAII-Werte kommen über den Workflow „AAII erfassen“ (Formular in GitHub Actions).
 
 Ein direkter Zugriff der Claude-Aufgabe auf Neon ist verworfen: Port 5432 ist aus der Claude-Cloud
 nicht erreichbar (getestet 25.10.2026), und jeder andere Weg bräuchte Zugangsdaten in der Aufgabe.
+
+## Parallelbetrieb und Gate 1
+
+- **Probelauf:** Seit 25.10.2026 läuft der Veröffentlicher im Modus PROBELAUF.
+  - Täglich um 08:10 Uhr vergleicht er das Dashboard (gefüllt von der alten Aufgabe um 07:40 Uhr)
+    mit der Lieferung.
+  - Den Bericht legt er auf dem Branch `daten` unter `vergleich/<Datum>.md` ab. Das Dashboard
+    ändert er nicht.
+- **Gate 1:** 5 Börsentage in Folge ohne Abweichung oder nur mit erklärten Abweichungen, etwa AAII
+  zu unterschiedlichen Zeitpunkten erfasst. Danach:
+  1. Fehlende Put-Call- und AAII-Werte aus dem Dashboard-Asset `sammelreihen` in die Datenbank
+     übernehmen.
+  2. Den Veröffentlicher auf LIVE umstellen.
+  3. Die alte Aufgabe abschalten.

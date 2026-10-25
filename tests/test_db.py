@@ -1,8 +1,13 @@
 """Datenbanktests gegen ein echtes PostgreSQL (TEST_DATABASE_URL, z. B. der Service-Container in CI)."""
-import pandas as pd
+import json
+import os
 
-from fruehwarn import db
-from fruehwarn.export import datensaetze
+import pandas as pd
+import psycopg
+import pytest
+
+from fruehwarn import db, lieferung
+from fruehwarn.export import DATENSAETZE, datensaetze, exportieren
 
 
 def _s(werte: dict) -> pd.Series:
@@ -71,3 +76,28 @@ def test_ergebnis_export_rundreise(testdb, ergebnis):
     assert sorted(d["verlauf"], key=key) == sorted(ergebnis["verlauf"], key=key)
     assert {r["reihe"] for r in d["sammelreihen"]} == {"putcall", "aaii", "breite"}
     assert len(d["bewertung"]) > 20
+
+
+def test_eingabe_nur_fuer_aaii(testdb):
+    db.migrieren(testdb)
+    with pytest.raises(psycopg.errors.CheckViolation):
+        with testdb.transaction():
+            db.eingabe_speichern(testdb, {"fred:T10Y3M": 9.9}, "2026-10-21", "test")
+
+
+def test_export_mit_manifest_besteht_pruefung(testdb, ergebnis, tmp_path):
+    db.migrieren(testdb)
+    lauf_id = db.lauf_starten(testdb, "test")
+    with testdb.transaction():
+        db.ergebnis_speichern(testdb, ergebnis["stichtag"], ergebnis, lauf_id)
+    db.lauf_beenden(testdb, lauf_id, "ok", {"fred": {"status": "ok"}}, ergebnis["zusammenfassung"])
+    exportieren(testdb, str(tmp_path))
+    m = json.load(open(os.path.join(tmp_path, "manifest.json"), encoding="utf-8"))
+    assert set(m["datensaetze"]) == set(DATENSAETZE)
+    assert m["lauf"]["id"] == lauf_id and m["lauf"]["status"] == "ok"
+    assert m["stichtag"] == ergebnis["stichtag"]
+    assert lieferung.pruefen(str(tmp_path)) == []
+    # Ein fehlgeschlagener Lauf sperrt die Veröffentlichung
+    db.lauf_beenden(testdb, db.lauf_starten(testdb, "test"), "fehler", None, None, "Abbruch")
+    exportieren(testdb, str(tmp_path))
+    assert any("Status" in g for g in lieferung.pruefen(str(tmp_path)))

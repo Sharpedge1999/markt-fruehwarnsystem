@@ -2,7 +2,11 @@ name: Tests
 
 on:
   push:
+    branches-ignore: ["daten"]   # Branch daten enthält nur Lieferungen, keinen Code
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   tests:

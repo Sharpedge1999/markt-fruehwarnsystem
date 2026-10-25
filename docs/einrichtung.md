@@ -30,13 +30,29 @@ Unter *Settings → Secrets and variables → Actions → New repository secret*
 1. legt das Schema an (`fruehwarn init-db`) und lädt die Startdaten aus `src/fruehwarn/seed/`: Put-Call
    ab 2006, AAII ab Mai 2026, RSP/SPY ab 2003 und das Bewährungs-Rating,
 2. lädt alle Quellen, berechnet Ampel, Stimmung und Risiko und speichert den Tagesstand,
-3. schreibt einen Bericht in die Zusammenfassung des Laufs (Quellen, veraltete Reihen).
+3. liefert die Dashboard-Datensätze samt `manifest.json` auf den Branch `daten`
+   (`dashboard/`, dazu `werkzeuge/lieferung.py` zum Prüfen und Vergleichen),
+4. schreibt einen Bericht in die Zusammenfassung des Laufs (Quellen, veraltete Reihen).
 
 Danach läuft der Workflow automatisch Montag bis Samstag um 05:10 UTC, also 06:10 Uhr MEZ bzw.
 07:10 Uhr MESZ. Schlägt ein Lauf fehl, schickt GitHub eine E-Mail. Fällt nur eine Quelle aus, läuft
 alles weiter mit dem letzten Stand. Der Lauf erscheint dann als „teilweise“ im Bericht.
 
-Fehlt das Secret `DATABASE_URL`, überspringt der Workflow das Update mit einer Warnung.
+Fehlt das Secret `DATABASE_URL`, bricht der Workflow mit einem Fehler ab (und GitHub schickt eine E-Mail).
+
+## AAII-Werte erfassen (wöchentlich, ca. 1 Minute)
+
+Die AAII-Umfrage erscheint donnerstags auf <https://www.aaii.com/sentimentsurvey>.
+
+1. *Actions → AAII erfassen → Run workflow*.
+2. Eintragen: den Wochenstichtag, den AAII nennt (ein Mittwoch, Format JJJJ-MM-TT), sowie Bullish,
+   Neutral und Bearish in Prozent. Komma oder Punkt sind beide erlaubt.
+3. Der Workflow prüft die Eingabe. Abgelehnt werden: kein Mittwoch, Datum in der Zukunft oder älter
+   als 120 Tage, Werte außerhalb 0–100 und eine Summe außerhalb 99–101.
+4. Der nächste tägliche Lauf übernimmt die Werte.
+
+Ein falscher Wert wird korrigiert, indem man dieselbe Woche einfach erneut erfasst. Fällt eine Woche
+aus, rechnet der Angst-und-Gier-Index mit den übrigen Bausteinen weiter.
 
 ## 4. Lesezugang für das Claude-Dashboard
 
