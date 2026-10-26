@@ -43,6 +43,7 @@ jobs:
       - name: Schema aktualisieren
         run: fruehwarn init-db
       - name: Laden, berechnen, speichern
+        timeout-minutes: 20   # Abrufe haben zusätzlich ein eigenes Zeitbudget von 15 Minuten
         run: fruehwarn lauf --ausloeser github-actions
       - name: Datensätze exportieren und prüfen
         run: |
@@ -91,6 +92,8 @@ jobs:
             git push -q origin daten
           fi
           echo "Geliefert auf Branch daten: Stichtag $stichtag" >> "$GITHUB_STEP_SUMMARY"
-      - name: Bericht
+      - name: Bericht und Prüfung
+        # Läuft nach der Lieferung. Bei Problemen (Lauf „teilweise“, veraltete Reihen, auffällig kurze
+        # Abrufe) wird der Workflow rot und GitHub schickt eine E-Mail; geliefert ist dann trotzdem.
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: fruehwarn status --markdown >> "$GITHUB_STEP_SUMMARY"
+        run: fruehwarn status --markdown --streng >> "$GITHUB_STEP_SUMMARY"

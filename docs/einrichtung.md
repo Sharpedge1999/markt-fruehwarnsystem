@@ -40,8 +40,10 @@ eine Lieferung, deren Stichtag höchstens 3 Tage zurückliegt. Gerechnet wird t�
 veröffentlicht wird wöchentlich, samstags (ADR 0002).
 
 Danach läuft der Workflow automatisch Montag bis Samstag um 05:10 UTC, also 06:10 Uhr MEZ bzw.
-07:10 Uhr MESZ. Schlägt ein Lauf fehl, schickt GitHub eine E-Mail. Fällt nur eine Quelle aus, läuft
-alles weiter mit dem letzten Stand. Der Lauf erscheint dann als „teilweise“ im Bericht.
+07:10 Uhr MESZ. Fällt eine Quelle aus, läuft alles weiter mit dem letzten Stand, und geliefert wird
+trotzdem. GitHub schickt eine E-Mail, wenn ein Lauf fehlschlägt. Das gilt auch, wenn der abschließende
+Schritt „Bericht und Prüfung“ ein Problem findet: Lauf „teilweise“, veraltete Reihen oder auffällig
+kurze Abrufe.
 
 Fehlt das Secret `DATABASE_URL`, bricht der Workflow mit einem Fehler ab (und GitHub schickt eine E-Mail).
 

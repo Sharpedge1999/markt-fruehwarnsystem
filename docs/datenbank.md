@@ -16,17 +16,21 @@ Ladelogik (`db.beobachtungen_schreiben`):
 
 - Quellen mit vollständiger Historie (FRED, multpl, FINRA, Fed, OECD, Alpha Vantage) ersetzen den
   gespeicherten Stand.
-- Liefert ein Abruf weniger als 80 % der gespeicherten Werte, wird nichts gelöscht, nur ergänzt.
-  Der Lauf vermerkt dann eine Warnung.
+- Liefert ein Abruf weniger als 80 % der vorher gespeicherten Werte, wird nichts gelöscht, nur ergänzt.
+  Der Lauf vermerkt dann eine Warnung, und der Workflow wird rot (E-Mail von GitHub).
+- Werden bei einer Quelle mindestens 3 Werte entfernt, nennt der Bericht das. Einzelne Ersetzungen
+  sind normal, z. B. der laufende Monat bei multpl, dessen Datum täglich wechselt.
 - Inkrementelle Quellen (Cboe-Tageswerte, AAII) ergänzen nur.
 - Unveränderte Werte werden nicht neu geschrieben.
+- Alle Abrufe eines Laufs haben zusammen ein Zeitbudget von 15 Minuten. Danach scheitern weitere
+  Abrufe sofort, und der Lauf rechnet mit dem letzten Stand weiter.
 
 ## Ergebnisse
 
 | Tabelle | Inhalt |
 |---|---|
-| `lauf` | Protokoll je Lauf: Status `ok`, `teilweise` oder `fehler`, Quellenbericht, Zusammenfassung, Fehlertext |
-| `stand_ampel`, `stand_indikator`, `stand_risiko` | Tagesstand je Stichtag als `jsonb`. Wichtige Felder (`status`, `wert`, `saeule`) als berechnete Spalten |
+| `lauf` | Protokoll je Lauf: Status `ok`, `teilweise` oder `fehler`, Quellenbericht, Zusammenfassung, Fehlertext. Ein Lauf, der länger als eine Stunde auf `laeuft` steht, wird beim nächsten Start als `fehler` („abgebrochen“) markiert |
+| `stand_ampel`, `stand_indikator`, `stand_risiko` | Tagesstand je Stichtag als `jsonb`. Wichtige Felder (`status`, `wert`, `saeule`) als berechnete Spalten. Geschrieben wird nur der heutige Stichtag; `--stichtag` mit einem früheren Datum rechnet nur und überschreibt nichts |
 | `verlauf`, `ampel_verlauf`, `risiko_verlauf` | Abgeleitete Verläufe, bei jedem Lauf neu berechnet |
 | `bewertung` | Bewährungs-Rating der Indikatoren aus `research/` |
 

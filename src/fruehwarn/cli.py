@@ -11,7 +11,12 @@ from . import db, lauf
 from .export import FRISTEN, exportieren
 
 
-def _status(conn, markdown: bool) -> str:
+LOESCH_HINWEIS_AB = 3  # Einzelne Ersetzungen (z. B. laufender Monat bei multpl) sind normal
+
+
+def _status(conn, markdown: bool) -> tuple[str, list[str]]:
+    """Bericht über den letzten Lauf und Liste der Probleme, die den Betrieb rot machen sollen:
+    Lauf nicht „ok“, veraltete Reihen, auffällig kurze Abrufe."""
     with conn.cursor() as cur:
         cur.execute("""select id, gestartet, beendet, status, ausloeser, quellen, ergebnis, fehler
                        from lauf order by id desc limit 1""")
@@ -23,8 +28,22 @@ def _status(conn, markdown: bool) -> str:
                 if d is None or (heute - d).days > FRISTEN.get(f, 60)]
     z = []
     if lauf is None:
-        return "Noch kein Lauf protokolliert."
+        return "Noch kein Lauf protokolliert.", ["kein Lauf protokolliert"]
     lid, start, ende, status, ausl, quellen, erg, fehler = lauf
+    warnungen, loeschungen = [], []
+    for v in (quellen or {}).values():
+        for rid, info in (v.get("reihen") or {}).items():
+            if info.get("warnung"):
+                warnungen.append(f"{rid}: {info['warnung']}")
+            if (info.get("geloescht") or 0) >= LOESCH_HINWEIS_AB:
+                loeschungen.append(f"{rid}: {info['geloescht']} gespeicherte Werte fehlten im Abruf und wurden entfernt")
+    probleme = []
+    if status != "ok":
+        probleme.append(f"letzter Lauf {lid} hat Status „{status}“")
+    if veraltet:
+        probleme.append(f"{len(veraltet)} veraltete Reihe(n)")
+    if warnungen:
+        probleme.append(f"{len(warnungen)} auffällig kurze(r) Abruf(e)")
     z.append(f"{'## ' if markdown else ''}Lauf {lid} ({ausl}): {status}, gestartet {start:%Y-%m-%d %H:%M} UTC")
     if erg:
         r = erg.get("risiko", {})
@@ -45,10 +64,18 @@ def _status(conn, markdown: bool) -> str:
         z.append("**Veraltete Reihen**" if markdown else "Veraltete Reihen:")
         for i, q, f, d in veraltet:
             z.append(f"- {i} ({f}): letzter Wert {d or '—'}")
+    for titel, zeilen in (("Auffällig kurze Abrufe (Historie behalten)", warnungen),
+                          ("Entfernte Werte", loeschungen)):
+        if zeilen:
+            z.append("")
+            z.append(f"**{titel}**" if markdown else f"{titel}:")
+            z += [f"- {x}" for x in zeilen]
     if fehler:
         z.append("")
         z.append(("```\n" + fehler[-1500:] + "\n```") if markdown else fehler[-1500:])
-    return "\n".join(z)
+    z.append("")
+    z.append(("**Prüfung:** " if markdown else "Prüfung: ") + ("ok" if not probleme else "; ".join(probleme)))
+    return "\n".join(z), probleme
 
 
 AAII_MAX_ALTER_TAGE = 120  # ältere Wochen sind fast sicher ein Tippfehler im Jahr
@@ -116,6 +143,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("datei")
     s = sub.add_parser("status", help="Letzten Lauf und Datenstand anzeigen")
     s.add_argument("--markdown", action="store_true")
+    s.add_argument("--streng", action="store_true",
+                   help="Exit 1 bei Problemen (Lauf nicht ok, veraltete Reihen, kurze Abrufe) – macht den Workflow rot")
     a = p.parse_args(argv)
 
     if a.befehl == "aaii":  # vor dem Verbindungsaufbau prüfen, damit Tippfehler sofort auffallen
@@ -152,7 +181,12 @@ def main(argv: list[str] | None = None) -> int:
                 db.bewertung_speichern(conn, zeilen, dt.date.today().isoformat())
             print(f"{len(zeilen)} Bewertungszeilen gespeichert.")
         elif a.befehl == "status":
-            print(_status(conn, a.markdown))
+            text, probleme = _status(conn, a.markdown)
+            print(text)
+            if a.streng and probleme:
+                for p_ in probleme:
+                    print(f"::error::{p_}", file=sys.stderr)
+                return 1
     return 0
 
 

@@ -36,17 +36,43 @@ def maskieren(text) -> str:
     return text.replace(schluessel, "***") if schluessel else text
 
 
-def get(url: str, tries: int = 4, fatal: bool = True) -> bytes | None:
-    """Lädt per curl (HTTP/1.1, Standardkennung). Funktioniert auch hinter Proxys mit eigener CA."""
+_FRIST: float | None = None  # Ende des Zeitbudgets für Abrufe (time.monotonic), None = unbegrenzt
+
+
+def zeitbudget_setzen(sekunden: float | None) -> None:
+    """Begrenzt die Gesamtzeit aller folgenden Abrufe. Danach scheitern Abrufe sofort, und der Lauf rechnet
+    mit dem letzten Stand der Datenbank weiter, statt am Job-Timeout von GitHub Actions abzubrechen."""
+    global _FRIST
+    _FRIST = None if sekunden is None else time.monotonic() + sekunden
+
+
+def _restzeit() -> float | None:
+    return None if _FRIST is None else _FRIST - time.monotonic()
+
+
+def get(url: str, tries: int = 3, fatal: bool = True) -> bytes | None:
+    """Lädt per curl (HTTP/1.1, Standardkennung). Funktioniert auch hinter Proxys mit eigener CA.
+    Jeder Versuch dauert höchstens 60 Sekunden und nie länger als das restliche Zeitbudget."""
     letzter = ""
     for i in range(tries):
-        p = subprocess.run(["curl", "-sS", "--http1.1", "-m", "60", "-w", "\n%{http_code}", url], capture_output=True)
+        rest = _restzeit()
+        if rest is not None and rest < 1:
+            letzter = "Zeitbudget für Abrufe erschöpft"
+            break
+        max_zeit = 60 if rest is None else max(1, int(min(60, rest)))
+        p = subprocess.run(["curl", "-sS", "--http1.1", "-m", str(max_zeit), "-w", "\n%{http_code}", url],
+                           capture_output=True)
         body, _, code = p.stdout.rpartition(b"\n")
         if p.returncode == 0 and code == b"200" and body:
             return body
         letzter = f"HTTP {code.decode(errors='replace')} {p.stderr.decode(errors='replace').strip()}".strip()
         if i < tries - 1:
-            time.sleep(3 * (i + 1))
+            pause = 3 * (i + 1)
+            rest = _restzeit()
+            if rest is not None and rest < pause + 1:
+                letzter += " (Zeitbudget reicht für keinen weiteren Versuch)"
+                break
+            time.sleep(pause)
     if fatal:
         raise AbrufFehler(maskieren(f"{url}: {letzter}"))
     return None

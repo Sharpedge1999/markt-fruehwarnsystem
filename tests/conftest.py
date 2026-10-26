@@ -2,6 +2,7 @@ import csv
 import gzip
 import json
 import os
+from urllib.parse import urlsplit
 
 import pandas as pd
 import pytest
@@ -40,8 +41,12 @@ def testdb():
     url = os.environ.get("TEST_DATABASE_URL")
     if not url:
         pytest.skip("TEST_DATABASE_URL nicht gesetzt")
-    if url == os.environ.get("DATABASE_URL"):
-        pytest.fail("TEST_DATABASE_URL darf nicht die produktive DATABASE_URL sein")
+    # Die Fixture löscht das ganze Schema. Erlaubt ist deshalb nur eine lokale Datenbank mit Namen *_test,
+    # nie Neon oder ein anderer entfernter Server – auch nicht, wenn DATABASE_URL gerade nicht gesetzt ist.
+    teile = urlsplit(url)
+    if teile.hostname not in ("localhost", "127.0.0.1", "::1") or not teile.path.rstrip("/").endswith("_test"):
+        pytest.fail("TEST_DATABASE_URL muss auf eine lokale Datenbank mit Namen *_test zeigen "
+                    f"(gefunden: Host {teile.hostname}, Datenbank {teile.path.lstrip('/')})")
     from fruehwarn import db
     conn = db.verbinden(url)
     with conn.cursor() as cur:

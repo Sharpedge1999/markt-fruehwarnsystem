@@ -79,6 +79,52 @@ def test_ergebnis_export_rundreise(testdb, ergebnis):
     assert len(d["bewertung"]) > 20
 
 
+def test_abgebrochener_lauf_wird_als_fehler_markiert(testdb):
+    db.migrieren(testdb)
+    with testdb.cursor() as cur:
+        cur.execute("insert into lauf (ausloeser, gestartet) values ('alt', now() - interval '2 hours') returning id")
+        alt = cur.fetchone()[0]
+        cur.execute("insert into lauf (ausloeser, gestartet) values ('frisch', now() - interval '5 minutes') returning id")
+        frisch = cur.fetchone()[0]
+    db.lauf_starten(testdb, "test")
+    with testdb.cursor() as cur:
+        cur.execute("select id, status, fehler from lauf where id = any(%s) order by id", ([alt, frisch],))
+        zeilen = cur.fetchall()
+    assert zeilen[0][1] == "fehler" and "abgebrochen" in zeilen[0][2]
+    assert zeilen[1][1] == "laeuft"  # läuft womöglich noch
+
+
+def test_status_meldet_probleme(testdb):
+    from fruehwarn.cli import _status
+    db.migrieren(testdb)
+    lauf_id = db.lauf_starten(testdb, "test")
+    quellen = {"fred": {"status": "ok", "reihen": {"fred:NFCI": {"geladen": 1, "warnung": "Abruf mit 1 statt 20 Werten"}}},
+               "multpl": {"status": "ok", "reihen": {"multpl:sp500": {"geladen": 1800, "geloescht": 1}}}}
+    db.lauf_beenden(testdb, lauf_id, "teilweise", quellen, None)
+    text, probleme = _status(testdb, markdown=True)
+    assert any("teilweise" in p for p in probleme)
+    assert any("kurze" in p for p in probleme)
+    assert "fred:NFCI: Abruf mit 1 statt 20 Werten" in text
+    assert "multpl:sp500" not in text  # eine einzelne Ersetzung ist normal und kein Hinweis
+
+
+def test_kurzer_abruf_zaehlt_gegen_den_bestand_vorher(testdb):
+    db.migrieren(testdb)
+    rid = "fred:NFCI"
+    with testdb.transaction():
+        db.beobachtungen_schreiben(testdb, {rid: _s({f"2026-01-{i:02d}": float(i) for i in range(1, 11)})}, ersetzen=True)
+    # Abruf mit 9 Werten (5 bekannte, 4 neue) gegen 10 gespeicherte: nicht kurz, 5 alte Werte entfallen.
+    # (Gezählt nach dem Schreiben wären es 14 gespeicherte gewesen – dann fälschlich „kurz“.)
+    with testdb.transaction():
+        bericht = db.beobachtungen_schreiben(testdb, {rid: _s({f"2026-01-{i:02d}": float(i) for i in range(6, 15)})}, ersetzen=True)
+    assert bericht[rid].get("geloescht") == 5 and "warnung" not in bericht[rid]
+    # 4 Werte gegen 9 gespeicherte: kurz (< 80 %), nichts wird gelöscht, der neue Wert kommt hinzu
+    with testdb.transaction():
+        bericht = db.beobachtungen_schreiben(testdb, {rid: _s({f"2026-01-{i:02d}": float(i) for i in range(12, 16)})}, ersetzen=True)
+    assert bericht[rid]["warnung"].startswith("Abruf mit 4 statt 9 Werten")
+    assert len(db.reihen_laden(testdb, [rid])[rid]) == 10
+
+
 def test_eingabe_nur_fuer_aaii(testdb):
     db.migrieren(testdb)
     with pytest.raises(psycopg.errors.CheckViolation):

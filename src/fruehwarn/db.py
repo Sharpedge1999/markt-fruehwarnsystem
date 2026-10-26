@@ -124,6 +124,9 @@ def beobachtungen_schreiben(conn: psycopg.Connection, daten: dict[str, pd.Series
     in beobachtung_revision."""
     bericht = {}
     with conn.cursor() as cur:
+        # Bestand vor dem Schreiben zählen: Nur so ist „auffällig kurz“ ein Vergleich mit dem bisherigen Stand
+        cur.execute("select reihe_id, count(*) from beobachtung where reihe_id = any(%s) group by reihe_id", (list(daten),))
+        bestand = dict(cur.fetchall())
         cur.execute("create temp table if not exists neu (reihe_id text, datum date, wert double precision) on commit drop")
         cur.execute("truncate neu")
         with cur.copy("copy neu (reihe_id, datum, wert) from stdin") as cp:
@@ -136,8 +139,7 @@ def beobachtungen_schreiben(conn: psycopg.Connection, daten: dict[str, pd.Series
                        on conflict (reihe_id, datum) do update set wert = excluded.wert, geaendert_am = now()
                        where beobachtung.wert is distinct from excluded.wert""")
         for rid, s in daten.items():
-            cur.execute("select count(*) from beobachtung where reihe_id = %s", (rid,))
-            vorher = cur.fetchone()[0]
+            vorher = bestand.get(rid, 0)
             info = dict(geladen=len(s), letzte=s.index.max().strftime("%Y-%m-%d") if len(s) else None)
             if ersetzen and len(s) and vorher:
                 if len(s) >= 0.8 * vorher:
@@ -187,8 +189,14 @@ def reihen_laden(conn: psycopg.Connection, ids: Iterable[str] | None = None) -> 
 # ---------------------------------------------------------------------------
 # Läufe und Ergebnisse
 # ---------------------------------------------------------------------------
+LAUF_HOECHSTDAUER = "1 hour"  # länger „laeuft“ = abgebrochen (z. B. Job-Timeout); Job-Limit sind 30 Minuten
+
+
 def lauf_starten(conn: psycopg.Connection, ausloeser: str) -> int:
     with conn.transaction(), conn.cursor() as cur:
+        cur.execute(f"""update lauf set status = 'fehler', beendet = now(),
+                               fehler = coalesce(fehler, 'abgebrochen: kein Abschluss protokolliert')
+                        where status = 'laeuft' and gestartet < now() - interval '{LAUF_HOECHSTDAUER}'""")
         cur.execute("insert into lauf (ausloeser) values (%s) returning id", (ausloeser,))
         return cur.fetchone()[0]
 
