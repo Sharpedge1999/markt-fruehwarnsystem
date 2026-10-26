@@ -50,14 +50,14 @@ def _restzeit() -> float | None:
     return None if _FRIST is None else _FRIST - time.monotonic()
 
 
-def get(url: str, tries: int = 3, fatal: bool = True) -> bytes | None:
+def get(url: str, tries: int = 4, fatal: bool = True) -> bytes | None:
     """Lädt per curl (HTTP/1.1, Standardkennung). Funktioniert auch hinter Proxys mit eigener CA.
     Jeder Versuch dauert höchstens 60 Sekunden und nie länger als das restliche Zeitbudget."""
     letzter = ""
     for i in range(tries):
         rest = _restzeit()
         if rest is not None and rest < 1:
-            letzter = "Zeitbudget für Abrufe erschöpft"
+            letzter = (letzter + "; " if letzter else "") + "Zeitbudget für Abrufe erschöpft"
             break
         max_zeit = 60 if rest is None else max(1, int(min(60, rest)))
         p = subprocess.run(["curl", "-sS", "--http1.1", "-m", str(max_zeit), "-w", "\n%{http_code}", url],

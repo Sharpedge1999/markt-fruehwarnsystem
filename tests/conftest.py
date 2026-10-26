@@ -2,7 +2,6 @@ import csv
 import gzip
 import json
 import os
-from urllib.parse import urlsplit
 
 import pandas as pd
 import pytest
@@ -35,6 +34,22 @@ def ergebnis(rohdaten, erwartet) -> dict:
     return berechne(rohdaten, erwartet["stichtag"])
 
 
+LOKAL = {"localhost", "127.0.0.1", "::1"}
+
+
+def lokale_testdatenbank(url: str) -> bool:
+    """True nur für eine lokale Datenbank mit Namen *_test, gemessen an den wirksamen Verbindungsparametern."""
+    from psycopg.conninfo import conninfo_to_dict
+    try:
+        p = conninfo_to_dict(url)
+    except Exception:
+        return False
+    if p.get("service"):
+        return False
+    hosts = [h for k in ("host", "hostaddr") for h in str(p.get(k) or "").split(",") if h]
+    return bool(hosts) and all(h in LOKAL for h in hosts) and str(p.get("dbname") or "").endswith("_test")
+
+
 @pytest.fixture()
 def testdb():
     """Leere Testdatenbank. Nur aktiv, wenn TEST_DATABASE_URL gesetzt ist – sie wird vollständig geleert."""
@@ -43,10 +58,9 @@ def testdb():
         pytest.skip("TEST_DATABASE_URL nicht gesetzt")
     # Die Fixture löscht das ganze Schema. Erlaubt ist deshalb nur eine lokale Datenbank mit Namen *_test,
     # nie Neon oder ein anderer entfernter Server – auch nicht, wenn DATABASE_URL gerade nicht gesetzt ist.
-    teile = urlsplit(url)
-    if teile.hostname not in ("localhost", "127.0.0.1", "::1") or not teile.path.rstrip("/").endswith("_test"):
-        pytest.fail("TEST_DATABASE_URL muss auf eine lokale Datenbank mit Namen *_test zeigen "
-                    f"(gefunden: Host {teile.hostname}, Datenbank {teile.path.lstrip('/')})")
+    # Geprüft werden die tatsächlich wirksamen Parameter (Abfrageparameter wie ?host= überschreiben die URL).
+    if not lokale_testdatenbank(url):
+        pytest.fail("TEST_DATABASE_URL muss auf eine lokale Datenbank mit Namen *_test zeigen")
     from fruehwarn import db
     conn = db.verbinden(url)
     with conn.cursor() as cur:

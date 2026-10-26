@@ -54,7 +54,7 @@ def berechnen(conn: psycopg.Connection, heute=None, lauf_id: int | None = None) 
     Daten und wäre nicht mehr das, was das Dashboard an jenem Tag gezeigt hat."""
     S = db.reihen_laden(conn)
     erg = berechne(S, heute)
-    if erg["stichtag"] == dt.date.today().isoformat():
+    if heute is None or erg["stichtag"] == dt.date.today().isoformat():
         with conn.transaction():
             db.ergebnis_speichern(conn, erg["stichtag"], erg, lauf_id)
         erg["gespeichert"] = True

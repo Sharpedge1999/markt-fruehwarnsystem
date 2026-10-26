@@ -70,7 +70,7 @@ Betrieb mit Neon und GitHub Actions: siehe [docs/einrichtung.md](docs/einrichtun
 | `fruehwarn aaii --datum … --bullisch … --neutral … --baerisch …` | AAII-Wochenwerte erfassen (geprüft: Mittwoch, Summe ≈ 100); im Betrieb über den Workflow „AAII erfassen“ |
 | `python3 src/fruehwarn/lieferung.py pruefen DIR` / `vergleichen ALT NEU` / `bericht ALT NEU ORDNER` | Lieferung prüfen, mit dem Dashboard vergleichen bzw. beides als Datei ablegen (nur Standardbibliothek) |
 | `fruehwarn bewertung research/ergebnisse/bewertung.json` | Neues Bewährungs-Rating übernehmen |
-| `fruehwarn status [--markdown]` | Bericht über den letzten Lauf |
+| `fruehwarn status [--markdown] [--streng]` | Bericht über den letzten Lauf; mit `--streng` Exit 1 bei Problemen (macht den Workflow rot) |
 
 ## Indikatoren auf einen Blick
 

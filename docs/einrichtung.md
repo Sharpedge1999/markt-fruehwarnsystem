@@ -42,8 +42,15 @@ veröffentlicht wird wöchentlich, samstags (ADR 0002).
 Danach läuft der Workflow automatisch Montag bis Samstag um 05:10 UTC, also 06:10 Uhr MEZ bzw.
 07:10 Uhr MESZ. Fällt eine Quelle aus, läuft alles weiter mit dem letzten Stand, und geliefert wird
 trotzdem. GitHub schickt eine E-Mail, wenn ein Lauf fehlschlägt. Das gilt auch, wenn der abschließende
-Schritt „Bericht und Prüfung“ ein Problem findet: Lauf „teilweise“, veraltete Reihen oder auffällig
-kurze Abrufe.
+Schritt „Bericht und Prüfung“ (`fruehwarn status --streng`) ein Problem findet:
+
+- der Lauf hat den Status „teilweise“,
+- eine Reihe aus einer Pflichtquelle ist deutlich veraltet (Frist plus 25 %, z. B. Monatsreihen nach
+  100 Tagen),
+- ein Abruf war auffällig kurz.
+
+Veraltete Werte aus optionalen Quellen (Marktbreite über Alpha Vantage, AAII von Hand) stehen nur im
+Bericht und machen den Lauf nicht rot.
 
 Fehlt das Secret `DATABASE_URL`, bricht der Workflow mit einem Fehler ab (und GitHub schickt eine E-Mail).
 

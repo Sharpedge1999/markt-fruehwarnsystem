@@ -67,16 +67,65 @@ def test_kein_weiterer_versuch_wenn_budget_nicht_reicht(monkeypatch, uhr):
         quellen.get("https://example.test/a", tries=3)
 
 
-def test_laden_setzt_budget_zurueck(monkeypatch):
-    monkeypatch.setattr(lauf, "QUELLEN", [])
-    monkeypatch.setattr(lauf.db, "eingaben_uebernehmen", lambda conn: 0)
+def test_laden_setzt_budget_auch_bei_abbruch_zurueck(monkeypatch):
+    def abbruch():
+        raise KeyboardInterrupt  # BaseException: kommt am inneren except vorbei, nur finally greift
+
+    monkeypatch.setattr(lauf, "QUELLEN", [quellen.Quelle("test", abbruch, ersetzen=False)])
 
     class Verbindung:
         def transaction(self):
             return nullcontext()
 
-    lauf.laden(Verbindung(), budget=5)
+    with pytest.raises(KeyboardInterrupt):
+        lauf.laden(Verbindung(), budget=5)
     assert quellen._FRIST is None
+
+
+def test_budget_meldung_behaelt_letzten_fehler(monkeypatch, uhr):
+    def langsam(args, **k):
+        uhr.t += 20
+        return _Antwort(False)
+    monkeypatch.setattr(quellen.subprocess, "run", langsam)
+    monkeypatch.setattr(quellen.time, "sleep", lambda s: setattr(uhr, "t", uhr.t + s + 10))  # Pause dauert länger
+    quellen.zeitbudget_setzen(30)
+    with pytest.raises(quellen.AbrufFehler) as fehler:
+        quellen.get("https://example.test/a", tries=4)
+    assert "timed out" in str(fehler.value) and "Zeitbudget" in str(fehler.value)
+
+
+@pytest.mark.parametrize("quelle, frequenz, alter, problem", [
+    ("fred", "monatlich", 90, False),           # Monatsreihe kurz vor der nächsten Veröffentlichung
+    ("fred", "monatlich", 101, True),
+    ("finra", "monatlich", 99, False),
+    ("cboe", "täglich", 10, True),
+    ("alphavantage", "wöchentlich", 60, False),  # optional: nur im Bericht, nicht rot
+    ("aaii", "wöchentlich", 30, False),          # Eingabe von Hand: nicht rot
+])
+def test_strenge_frist(quelle, frequenz, alter, problem):
+    from fruehwarn.cli import streng_veraltet
+    heute = dt.date(2026, 10, 26)
+    reihen = [(f"{quelle}:x", quelle, frequenz, heute - dt.timedelta(days=alter))]
+    assert bool(streng_veraltet(reihen, heute)) is problem
+
+
+def test_reihe_ohne_daten_aus_pflichtquelle_ist_problem():
+    from fruehwarn.cli import streng_veraltet
+    assert streng_veraltet([("fed:ebp", "fed", "monatlich", None)], dt.date(2026, 10, 26)) == ["fed:ebp"]
+
+
+@pytest.mark.parametrize("url, erlaubt", [
+    ("postgresql://test:test@localhost:5432/fruehwarn_test", True),
+    ("postgresql://fruehwarn:fruehwarn@127.0.0.1/fruehwarn_test", True),
+    ("postgresql://test:test@localhost:5432/fruehwarn", False),
+    ("postgresql://u:p@ep-abc.eu-central-1.aws.neon.tech/fruehwarn_test?sslmode=require", False),
+    ("postgresql://u:p@localhost/x_test?host=ep-abc.eu-central-1.aws.neon.tech", False),
+    ("postgresql://u:p@localhost/x_test?hostaddr=10.0.0.5", False),
+    ("postgresql:///fruehwarn_test", False),  # Unix-Socket: lieber ablehnen
+])
+def test_schutz_der_testdatenbank(url, erlaubt):
+    from conftest import lokale_testdatenbank
+    assert lokale_testdatenbank(url) is erlaubt
 
 
 @pytest.mark.parametrize("stichtag, gespeichert", [(dt.date.today().isoformat(), True), ("2026-10-01", False)])

@@ -194,9 +194,10 @@ LAUF_HOECHSTDAUER = "1 hour"  # länger „laeuft“ = abgebrochen (z. B. Job-Ti
 
 def lauf_starten(conn: psycopg.Connection, ausloeser: str) -> int:
     with conn.transaction(), conn.cursor() as cur:
-        cur.execute(f"""update lauf set status = 'fehler', beendet = now(),
-                               fehler = coalesce(fehler, 'abgebrochen: kein Abschluss protokolliert')
-                        where status = 'laeuft' and gestartet < now() - interval '{LAUF_HOECHSTDAUER}'""")
+        # beendet bleibt leer: Das Ende des abgebrochenen Laufs ist unbekannt
+        cur.execute("""update lauf set status = 'fehler',
+                              fehler = coalesce(fehler, 'abgebrochen: kein Abschluss protokolliert')
+                       where status = 'laeuft' and gestartet < now() - %s::interval""", (LAUF_HOECHSTDAUER,))
         cur.execute("insert into lauf (ausloeser) values (%s) returning id", (ausloeser,))
         return cur.fetchone()[0]
 

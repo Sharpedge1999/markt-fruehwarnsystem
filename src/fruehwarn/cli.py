@@ -9,14 +9,28 @@ import sys
 
 from . import db, lauf
 from .export import FRISTEN, exportieren
+from .quellen import QUELLEN
 
 
 LOESCH_HINWEIS_AB = 3  # Einzelne Ersetzungen (z. B. laufender Monat bei multpl) sind normal
+# Für die strenge Prüfung gelten die Fristen mit Zuschlag: Monatsreihen erscheinen mit 3–7 Wochen Verzug
+# und reichen kurz vor der nächsten Veröffentlichung nahe an die Grenze von 80 Tagen. FRISTEN selbst
+# bleibt unverändert, weil es auch das Manifest speist.
+STRENG_ZUSCHLAG = 1.25
+# Optionale Quellen (Marktbreite über Alpha Vantage, AAII von Hand) machen den Lauf nicht rot;
+# veraltete Werte stehen trotzdem im Bericht.
+PFLICHTQUELLEN = {q.name for q in QUELLEN if q.pflicht}
+
+
+def streng_veraltet(reihen, heute: dt.date) -> list[str]:
+    """Reihen aus Pflichtquellen, die auch mit Zuschlag zu alt sind (oder nie Daten hatten)."""
+    return [i for i, q, f, d in reihen if q in PFLICHTQUELLEN
+            and (d is None or (heute - d).days > FRISTEN.get(f, 60) * STRENG_ZUSCHLAG)]
 
 
 def _status(conn, markdown: bool) -> tuple[str, list[str]]:
     """Bericht über den letzten Lauf und Liste der Probleme, die den Betrieb rot machen sollen:
-    Lauf nicht „ok“, veraltete Reihen, auffällig kurze Abrufe."""
+    Lauf nicht „ok“, deutlich veraltete Reihen aus Pflichtquellen, auffällig kurze Abrufe."""
     with conn.cursor() as cur:
         cur.execute("""select id, gestartet, beendet, status, ausloeser, quellen, ergebnis, fehler
                        from lauf order by id desc limit 1""")
@@ -40,8 +54,9 @@ def _status(conn, markdown: bool) -> tuple[str, list[str]]:
     probleme = []
     if status != "ok":
         probleme.append(f"letzter Lauf {lid} hat Status „{status}“")
-    if veraltet:
-        probleme.append(f"{len(veraltet)} veraltete Reihe(n)")
+    zu_alt = streng_veraltet(reihen, heute)
+    if zu_alt:
+        probleme.append(f"{len(zu_alt)} deutlich veraltete Reihe(n) aus Pflichtquellen: {', '.join(zu_alt)}")
     if warnungen:
         probleme.append(f"{len(warnungen)} auffällig kurze(r) Abruf(e)")
     z.append(f"{'## ' if markdown else ''}Lauf {lid} ({ausl}): {status}, gestartet {start:%Y-%m-%d %H:%M} UTC")
