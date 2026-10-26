@@ -3,9 +3,11 @@
 Dieser Text ist der Prompt der geplanten Claude-Aufgabe, wortgleich. Änderungen erst hier per Commit,
 dann in die Aufgabe übernehmen. So bleibt der Prompt versioniert und prüfbar.
 
-- **Zeitplan:** Mo–Sa 08:40 Uhr (Europe/Berlin).
+- **Zeitplan im PROBELAUF:** Mo–Sa 08:40 Uhr (Europe/Berlin), bis Gate 1.
   - Das ist nach der alten Aufgabe „Markt-Frühwarnsystem aktualisieren“ (07:40 Uhr).
   - Der Abstand zum täglichen Update (06:10 Uhr MEZ bzw. 07:10 Uhr MESZ) beträgt mindestens 90 Minuten.
+- **Zeitplan im LIVE-Betrieb (ADR 0002):** samstags 08:40 Uhr (Europe/Berlin). Gerechnet wird weiter
+  täglich; veröffentlicht wird die neueste Lieferung, deren Stichtag höchstens 3 Tage zurückliegt.
 - **Connectoren:** nur Claude_Code_Remote, für add_repo. Alle anderen in den Einstellungen der Aufgabe abwählen.
 - **Prüfwerkzeug:** `src/fruehwarn/lieferung.py` aus `main`, nicht aus `daten`, damit die Lieferung
   nicht ihr eigenes Prüfwerkzeug mitbringt.

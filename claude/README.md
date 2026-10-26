@@ -34,7 +34,10 @@
    Manifest auf den Branch `daten` (Ordner `dashboard/`).
 2. Die geplante Aufgabe „Markt-Frühwarnsystem veröffentlichen“ liest diesen Branch.
    - Sie prüft das Manifest mit `src/fruehwarn/lieferung.py` aus `main`. Veröffentlicht wird nur eine
-     Lieferung vom heutigen Tag aus einem erfolgreichen Lauf mit stimmenden Prüfsummen.
+     Lieferung aus einem erfolgreichen Lauf mit stimmenden Prüfsummen, deren Stichtag höchstens
+     3 Tage zurückliegt.
+   - Takt (ADR 0002): Actions rechnet täglich, die Aufgabe veröffentlicht im LIVE-Betrieb wöchentlich,
+     samstags um 08:40 Uhr.
    - Dann lädt sie die Dateien als Assets hoch und aktualisiert die `datasets/*`-Dokumente.
    - Sie rechnet nicht, liest keine fremden Webseiten und hat keinen Datenbankzugang.
    - Prompt: [veroeffentlicher.md](veroeffentlicher.md).
@@ -55,5 +58,5 @@ nicht erreichbar (getestet 25.10.2026), und jeder andere Weg bräuchte Zugangsda
   zu unterschiedlichen Zeitpunkten erfasst. Danach:
   1. Fehlende Put-Call- und AAII-Werte aus dem Dashboard-Asset `sammelreihen` in die Datenbank
      übernehmen.
-  2. Den Veröffentlicher auf LIVE umstellen.
+  2. Den Veröffentlicher auf LIVE umstellen, Zeitplan samstags 08:40 Uhr.
   3. Die alte Aufgabe abschalten.

@@ -50,6 +50,12 @@ def test_manifest_teilweise_ist_erlaubt(tmp_path):
     assert lieferung.pruefen(_schreiben(str(tmp_path), status="teilweise"), JETZT) == []
 
 
+def test_lieferung_bis_drei_tage_alt_ist_erlaubt(tmp_path):
+    # Samstagslauf fiel aus: die Lieferung vom Mittwoch (3 Tage) darf noch veröffentlicht werden
+    ordner = _schreiben(str(tmp_path), stichtag="2026-10-23", erstellt="2026-10-23T04:12:00Z")
+    assert lieferung.pruefen(ordner, JETZT) == []
+
+
 def test_heute_berlin_nach_mitternacht():
     # 23:30 UTC ist in Berlin bereits der nächste Tag
     assert lieferung.heute_berlin(dt.datetime(2026, 10, 26, 23, 30, tzinfo=dt.timezone.utc)) == dt.date(2026, 10, 27)
@@ -64,8 +70,10 @@ def _leeres_ampel():
 @pytest.mark.parametrize("kwargs, erwartet", [
     (dict(status="fehler"), "Status"),
     (dict(manifest_aendern=lambda m: m.update(lauf=None)), "Status"),
-    (dict(stichtag="2026-10-24"), "Stichtag 2026-10-24 statt heute 2026-10-26"),
-    (dict(erstellt="2026-10-24T05:12:00Z"), "Stunden alt"),
+    (dict(stichtag="2026-10-22"), "Stichtag 2026-10-22 ist 4 Tage alt"),
+    (dict(stichtag="2026-10-27"), "liegt nach heute"),
+    (dict(stichtag=None), "ungültig"),
+    (dict(erstellt="2026-10-21T05:12:00Z"), "Stunden alt"),
     (dict(erstellt="2026-10-27T05:12:00Z"), "Zukunft"),
     (dict(erstellt="gestern"), "Zeitstempel"),
     (dict(manifest_aendern=lambda m: m.update(schema=2)), "Schema"),

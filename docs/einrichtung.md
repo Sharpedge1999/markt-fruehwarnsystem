@@ -36,7 +36,8 @@ Unter *Settings → Secrets and variables → Actions → New repository secret*
 4. schreibt einen Bericht in die Zusammenfassung des Laufs (Quellen, veraltete Reihen).
 
 Der Stichtag ist das Berliner Datum (`TZ=Europe/Berlin` im Workflow). Der Veröffentlicher übernimmt nur
-eine Lieferung mit dem Stichtag „heute“.
+eine Lieferung, deren Stichtag höchstens 3 Tage zurückliegt. Gerechnet wird täglich, ins Dashboard
+veröffentlicht wird wöchentlich, samstags (ADR 0002).
 
 Danach läuft der Workflow automatisch Montag bis Samstag um 05:10 UTC, also 06:10 Uhr MEZ bzw.
 07:10 Uhr MESZ. Schlägt ein Lauf fehl, schickt GitHub eine E-Mail. Fällt nur eine Quelle aus, läuft

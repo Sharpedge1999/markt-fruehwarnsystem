@@ -24,7 +24,11 @@ import os
 import sys
 
 MANIFEST_SCHEMA = 1
-MAX_ALTER_STUNDEN = 30          # Schutz gegen alte Zeitstempel; maßgeblich ist der Stichtag (= heute)
+# Das Dashboard wird wöchentlich (samstags) veröffentlicht, gerechnet wird täglich (ADR 0002).
+# Ein ausgefallener Lauf am Samstag soll die Woche nicht blockieren: Der Stichtag darf bis zu
+# MAX_ALTER_TAGE zurückliegen, der Zeitstempel entsprechend einen Tag mehr.
+MAX_ALTER_TAGE = 3
+MAX_ALTER_STUNDEN = (MAX_ALTER_TAGE + 1) * 24
 ERLAUBTE_STATUS = {"ok", "teilweise"}
 ZEITZONE = "Europe/Berlin"
 
@@ -56,7 +60,8 @@ def heute_berlin(jetzt: dt.datetime | None = None) -> dt.date:
 # ---------------------------------------------------------------------------
 def pruefen(ordner: str, jetzt: dt.datetime | None = None) -> list[str]:
     """Liefert die Liste der Gründe gegen eine Veröffentlichung; leer heißt: veröffentlichen erlaubt.
-    Veröffentlicht wird nur eine Lieferung vom heutigen Tag (Europe/Berlin) aus einem erfolgreichen Lauf."""
+    Veröffentlicht wird nur eine Lieferung aus einem erfolgreichen Lauf, deren Stichtag höchstens
+    MAX_ALTER_TAGE vor heute (Europe/Berlin) liegt."""
     jetzt = jetzt or dt.datetime.now(dt.timezone.utc)
     pfad = os.path.join(ordner, "manifest.json")
     try:
@@ -69,9 +74,16 @@ def pruefen(ordner: str, jetzt: dt.datetime | None = None) -> list[str]:
     lauf = m.get("lauf") or {}
     if lauf.get("status") not in ERLAUBTE_STATUS:
         gruende.append(f"letzter Lauf hat Status „{lauf.get('status')}“")
-    heute = heute_berlin(jetzt).isoformat()
-    if m.get("stichtag") != heute:
-        gruende.append(f"Stichtag {m.get('stichtag')} statt heute {heute}")
+    heute = heute_berlin(jetzt)
+    try:
+        stichtag = dt.date.fromisoformat(str(m.get("stichtag")))
+        if stichtag > heute:
+            gruende.append(f"Stichtag {stichtag} liegt nach heute {heute}")
+        elif (heute - stichtag).days > MAX_ALTER_TAGE:
+            gruende.append(f"Stichtag {stichtag} ist {(heute - stichtag).days} Tage alt "
+                           f"(Grenze {MAX_ALTER_TAGE}, heute {heute})")
+    except ValueError:
+        gruende.append(f"Stichtag „{m.get('stichtag')}“ fehlt oder ist ungültig")
     try:
         erstellt = dt.datetime.strptime(m["erstellt"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
         alter = (jetzt - erstellt).total_seconds() / 3600
