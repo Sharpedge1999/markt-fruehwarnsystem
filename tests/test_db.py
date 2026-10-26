@@ -105,7 +105,15 @@ def test_status_meldet_probleme(testdb):
     assert any("teilweise" in p for p in probleme)
     assert any("kurze" in p for p in probleme)
     assert "fred:NFCI: Abruf mit 1 statt 20 Werten" in text
-    assert "multpl:sp500" not in text  # eine einzelne Ersetzung ist normal und kein Hinweis
+    assert "Entfernte Werte" not in text  # eine einzelne Ersetzung ist normal und kein Hinweis
+    # Ab 3 entfernten Werten erscheint ein Hinweis, der Lauf wird dadurch aber nicht rot
+    quellen["multpl"]["reihen"]["multpl:sp500"]["geloescht"] = 3
+    quellen["fred"]["reihen"]["fred:NFCI"].pop("warnung")
+    lauf_id = db.lauf_starten(testdb, "test")
+    db.lauf_beenden(testdb, lauf_id, "ok", quellen, None)
+    text, probleme = _status(testdb, markdown=True)
+    assert "multpl:sp500: 3 gespeicherte Werte" in text
+    assert not any("kurze" in p or "Status" in p for p in probleme)
 
 
 def test_kurzer_abruf_zaehlt_gegen_den_bestand_vorher(testdb):
