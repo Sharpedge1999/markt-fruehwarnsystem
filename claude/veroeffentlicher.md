@@ -3,9 +3,14 @@
 Dieser Text ist der Prompt der geplanten Claude-Aufgabe, wortgleich. Änderungen erst hier per Commit,
 dann in die Aufgabe übernehmen. So bleibt der Prompt versioniert und prüfbar.
 
-- **Zeitplan im PROBELAUF:** Mo–Sa 08:40 Uhr (Europe/Berlin), bis Gate 1.
+- **Zeitplan im PROBELAUF:** Mo–Sa 14:40 Uhr (Europe/Berlin), bis Gate 1 (seit 29.10.2026, vorher 08:40 Uhr).
   - Das ist nach der alten Aufgabe „Markt-Frühwarnsystem aktualisieren“ (07:40 Uhr).
-  - Der Abstand zum täglichen Update (06:10 Uhr MEZ bzw. 07:10 Uhr MESZ) beträgt mindestens 90 Minuten.
+  - GitHub startet das tägliche Update (geplant 05:10 UTC) bisher 5–6 Stunden später: am 26.–29.10.
+    zwischen 10:25 und 11:28 UTC. Um 08:40 Uhr lag deshalb immer die Lieferung des Vortags vor, und der
+    Bericht verglich das Dashboard von heute mit den Daten von gestern. Um 14:40 Uhr (13:40 UTC) liegt
+    die Lieferung desselben Tages vor.
+  - Gegenprobe 29.10.2026: Dashboard (gerechnet 06:45 UTC) und Lieferung desselben Tages (11:29 UTC)
+    sind in allen 7 Datensätzen Zeile für Zeile identisch.
 - **Zeitplan im LIVE-Betrieb (ADR 0002):** samstags 08:40 Uhr (Europe/Berlin). Gerechnet wird weiter
   täglich; veröffentlicht wird die neueste Lieferung, deren Stichtag höchstens 3 Tage zurückliegt.
 - **Connectoren:** nur Claude_Code_Remote, für add_repo. Alle anderen in den Einstellungen der Aufgabe abwählen.
