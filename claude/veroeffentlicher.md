@@ -3,7 +3,8 @@
 Dieser Text ist der Prompt der geplanten Claude-Aufgabe, wortgleich. Änderungen erst hier per Commit,
 dann in die Aufgabe übernehmen. So bleibt der Prompt versioniert und prüfbar.
 
-- **Zeitplan im PROBELAUF:** Mo–Sa 14:40 Uhr (Europe/Berlin), bis Gate 1 (seit 29.10.2026, vorher 08:40 Uhr).
+- **Zeitplan im PROBELAUF:** Mo–Sa 14:40 Uhr (Europe/Berlin), bis Gate 1. Beschlossen am 29.10.2026 (vorher
+  08:40 Uhr); die Aufgabe wird umgestellt, sobald Heiko die Änderung freigibt.
   - Das ist nach der alten Aufgabe „Markt-Frühwarnsystem aktualisieren“ (07:40 Uhr).
   - GitHub startet das tägliche Update (geplant 05:10 UTC) bisher 5–6 Stunden später: am 26.–29.10.
     zwischen 10:25 und 11:28 UTC. Um 08:40 Uhr lag deshalb immer die Lieferung des Vortags vor, und der
