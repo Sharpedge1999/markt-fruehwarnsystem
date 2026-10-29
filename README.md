@@ -14,7 +14,7 @@ Frühwarnindikatoren für Korrekturen am US-Aktienmarkt: täglich aktualisiert, 
  OECD, Cboe, FINRA, multpl, Alpha Vantage) ─────────────► fruehwarn lauf
                                                              │ 1. laden: Rohdaten → beobachtung
  AAII-Umfrage (bot-geschützt)                                │ 2. berechnen: Ampel, Stimmung, Risiko
- Claude-Aufgabe ──► fruehwarn aaii ──► eingabe ──────────────┤ 3. speichern: stand_*, Verläufe
+ Claude-Aufgabe ──► Workflow „AAII erfassen“ ──► eingabe ────┤ 3. speichern: stand_*, Verläufe
                                                              ▼
                                                      PostgreSQL (Neon)
                                                              │ export (nur lesen)

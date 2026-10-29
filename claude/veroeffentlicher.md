@@ -12,7 +12,7 @@ dann in die Aufgabe übernehmen. So bleibt der Prompt versioniert und prüfbar.
     die Lieferung desselben Tages vor.
   - Gegenprobe 29.10.2026: Dashboard (gerechnet 06:45 UTC) und Lieferung desselben Tages (11:29 UTC)
     sind in allen 7 Datensätzen Zeile für Zeile identisch.
-- **Zeitplan im LIVE-Betrieb (ADR 0002):** samstags 08:40 Uhr (Europe/Berlin). Gerechnet wird weiter
+- **Zeitplan im LIVE-Betrieb (ADR 0002):** samstags 14:40 Uhr (Europe/Berlin; entschieden 30.10.2026, vorher 08:40 Uhr). Gerechnet wird weiter
   täglich; veröffentlicht wird die neueste Lieferung, deren Stichtag höchstens 3 Tage zurückliegt.
 - **Connectoren:** Gebraucht wird nur Claude_Code_Remote (für add_repo). Geplante Aufgaben erhalten beim
   Anlegen alle Connectoren des Kontos; abwählen lassen sie sich weder in den Einstellungen der Aufgabe

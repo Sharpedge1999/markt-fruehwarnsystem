@@ -37,12 +37,14 @@
      Lieferung aus einem erfolgreichen Lauf mit stimmenden Prüfsummen, deren Stichtag höchstens
      3 Tage zurückliegt.
    - Takt (ADR 0002): Actions rechnet täglich, die Aufgabe veröffentlicht im LIVE-Betrieb wöchentlich,
-     samstags um 08:40 Uhr.
+     samstags um 14:40 Uhr.
    - Dann lädt sie die Dateien als Assets hoch und aktualisiert die `datasets/*`-Dokumente.
    - Sie rechnet nicht, liest keine fremden Webseiten und hat keinen Datenbankzugang.
    - Prompt: [veroeffentlicher.md](veroeffentlicher.md).
 3. Damit gibt es nur noch eine Rechenlogik (dieses Repo) und eine Datenhaltung (PostgreSQL).
-4. AAII-Werte kommen über den Workflow „AAII erfassen“ (Formular in GitHub Actions).
+4. AAII-Werte kommen über den Workflow „AAII erfassen“. Gestartet wird er automatisch von der geplanten
+   Aufgabe „AAII erfassen (automatisch)“, donnerstags und freitags um 19:40 Uhr (Prompt:
+   [aaii_aufgabe.md](aaii_aufgabe.md)). Von Hand bleibt er als Rückfall möglich.
 
 Ein direkter Zugriff der Claude-Aufgabe auf Neon ist verworfen: Port 5432 ist aus der Claude-Cloud
 nicht erreichbar (getestet 25.10.2026), und jeder andere Weg bräuchte Zugangsdaten in der Aufgabe.
@@ -58,5 +60,5 @@ nicht erreichbar (getestet 25.10.2026), und jeder andere Weg bräuchte Zugangsda
   zu unterschiedlichen Zeitpunkten erfasst. Danach:
   1. Fehlende Put-Call- und AAII-Werte aus dem Dashboard-Asset `sammelreihen` in die Datenbank
      übernehmen.
-  2. Den Veröffentlicher auf LIVE umstellen, Zeitplan samstags 08:40 Uhr.
+  2. Den Veröffentlicher auf LIVE umstellen, Zeitplan samstags 14:40 Uhr.
   3. Die alte Aufgabe abschalten.

@@ -49,14 +49,20 @@ Schritt „Bericht und Prüfung“ (`fruehwarn status --streng`) ein Problem fin
   100 Tagen),
 - ein Abruf war auffällig kurz.
 
-Veraltete Werte aus optionalen Quellen (Marktbreite über Alpha Vantage, AAII von Hand) stehen nur im
+Veraltete Werte aus optionalen Quellen (Marktbreite über Alpha Vantage, AAII) stehen nur im
 Bericht und machen den Lauf nicht rot.
 
 Fehlt das Secret `DATABASE_URL`, bricht der Workflow mit einem Fehler ab (und GitHub schickt eine E-Mail).
 
-## AAII-Werte erfassen (wöchentlich, ca. 1 Minute)
+## AAII-Werte erfassen (wöchentlich)
 
 Die AAII-Umfrage erscheint donnerstags auf <https://www.aaii.com/sentimentsurvey>.
+
+**Automatisch (seit 30.10.2026):** Die geplante Claude-Aufgabe „AAII erfassen (automatisch)“ liest die
+Werte donnerstags und freitags um 19:40 Uhr. `src/fruehwarn/aaii_auto.py` prüft sie gegen die Vorwoche
+und startet bei neuen Werten den Workflow unten. Details: [claude/aaii_aufgabe.md](../claude/aaii_aufgabe.md).
+
+**Von Hand (Rückfall, ca. 1 Minute):**
 
 1. *Actions → AAII erfassen → Run workflow*.
 2. Eintragen: den Wochenstichtag, den AAII nennt (ein Mittwoch, Format JJJJ-MM-TT), sowie Bullish,
