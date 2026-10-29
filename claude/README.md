@@ -50,7 +50,7 @@ nicht erreichbar (getestet 25.10.2026), und jeder andere Weg bräuchte Zugangsda
 ## Parallelbetrieb und Gate 1
 
 - **Probelauf:** Seit 25.10.2026 läuft der Veröffentlicher im Modus PROBELAUF.
-  - Täglich um 08:40 Uhr vergleicht er das Dashboard (gefüllt von der alten Aufgabe um 07:40 Uhr)
+  - Täglich um 14:40 Uhr (bis 29.10.2026: 08:40 Uhr) vergleicht er das Dashboard (gefüllt von der alten Aufgabe um 07:40 Uhr)
     mit der Lieferung.
   - Den Bericht legt er auf dem Branch `daten` unter `vergleich/<Datum>.md` ab. Das Dashboard
     ändert er nicht.
