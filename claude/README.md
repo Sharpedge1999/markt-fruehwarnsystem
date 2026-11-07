@@ -56,11 +56,11 @@ nicht erreichbar (getestet 25.10.2026), und jeder andere Weg bräuchte Zugangsda
 
 ## Parallelbetrieb und Gate 1
 
-- **Probelauf:** Seit 25.10.2026 läuft der Veröffentlicher im Modus PROBELAUF.
-  - Täglich um 14:40 Uhr (bis 29.10.2026: 08:40 Uhr) vergleicht er das Dashboard (gefüllt von der alten Aufgabe um 07:40 Uhr)
+- **Probelauf:** Vom 25.10. bis 07.11.2026 lief der Veröffentlicher im Modus PROBELAUF.
+  - Täglich um 14:40 Uhr (bis 29.10.2026: 08:40 Uhr) verglich er das Dashboard (gefüllt von der alten Aufgabe um 07:40 Uhr)
     mit der Lieferung.
-  - Den Bericht legt er auf dem Branch `daten` unter `vergleich/<Datum>.md` ab. Das Dashboard
-    ändert er nicht.
+  - Den Bericht legte er auf dem Branch `daten` unter `vergleich/<Datum>.md` ab. Das Dashboard
+    änderte er nicht.
 - **Gate 1:** 5 Börsentage in Folge ohne Abweichung oder nur mit erklärten Abweichungen, etwa AAII
   zu unterschiedlichen Zeitpunkten erfasst. Danach:
   1. Fehlende Put-Call- und AAII-Werte aus dem Dashboard-Asset `sammelreihen` in die Datenbank
@@ -76,9 +76,6 @@ nicht erreichbar (getestet 25.10.2026), und jeder andere Weg bräuchte Zugangsda
   - Put-Call hatte keine Lücke.
   - Die alte Aufgabe ist seit 07.11.2026 abgeschaltet, aber nicht gelöscht, und bleibt als Rückfall
     bestehen.
-  - Der LIVE-Prompt steht in [veroeffentlicher.md](veroeffentlicher.md); der Zeitplan der Aufgabe ist auf
-    samstags 14:40 Uhr gestellt.
-  - Den Prompt in der Aufgabe auszutauschen, hat der Sicherheitsfilter für automatisch freigegebene
-    Aktionen am 07.11. abgelehnt. Die Umstellung braucht Heikos ausdrückliche Freigabe oder einen
-    manuellen Austausch in den Einstellungen der Aufgabe. Bis dahin vergleicht die Aufgabe samstags
-    nur, und das Dashboard bleibt auf dem Stand vom 07.11.
+  - Der Veröffentlicher läuft seit 07.11.2026 im Modus LIVE (Prompt:
+    [veroeffentlicher.md](veroeffentlicher.md)), samstags um 14:40 Uhr. Umgestellt mit Heikos
+    ausdrücklicher Freigabe; erste Veröffentlichung am 14.11.2026.
