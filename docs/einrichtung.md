@@ -127,9 +127,9 @@ Nur der Schritt „Schema aktualisieren“ (`fruehwarn init-db`) behält die Eig
       (in Neon unter *Connect* erneut kopieren; GitHub zeigt gespeicherte Secrets nicht wieder an).
    2. Secret `DATABASE_URL` mit dem neuen String aus Schritt 3 überschreiben.
 5. **Prüfen:** *Actions → Tägliches Update → Run workflow*. Im Bericht am Ende steht
-   „Datenbankrolle: fruehwarn_lauf, Schemarechte: nein“. Dieser Lauf vergibt auch die Rechte; erst danach
-   funktioniert das AAII-Formular mit der neuen Rolle. Deshalb die Schritte 2–5 nicht zwischen einem
-   Donnerstag 19:40 Uhr und dem nächsten Tageslauf durchführen.
+   „Datenbankrolle: fruehwarn_lauf, Schemarechte: nein“. Dieser Lauf vergibt auch die Rechte. Erst danach
+   funktioniert das AAII-Formular (Erfassung von Hand) mit der neuen Rolle; deshalb Schritt 5 direkt nach
+   Schritt 4. Die automatische AAII-Aufgabe ist nicht betroffen, sie schreibt nur Dateien (ADR 0003).
 
 **Zurück:** `DATABASE_URL` wieder auf den Eigentümer-String setzen. Ohne `DATABASE_URL_ADMIN` nutzt
 auch „Schema aktualisieren“ `DATABASE_URL`, also genau das Verhalten vor diesem Schritt.
