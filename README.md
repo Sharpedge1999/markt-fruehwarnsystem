@@ -50,7 +50,7 @@ Frühwarnindikatoren für Korrekturen am US-Aktienmarkt: täglich aktualisiert, 
 ```bash
 docker compose up -d                       # lokale PostgreSQL
 cp .env.example .env                       # DATABASE_URL anpassen, falls nötig
-pip install -r requirements.txt && pip install -e . --no-deps
+pip install --require-hashes --no-deps -r requirements.lock && pip install --no-deps --no-build-isolation -e .
 fruehwarn init-db                          # Schema + Startdaten (Put-Call ab 2006, AAII, RSP/SPY)
 fruehwarn lauf                             # laden, berechnen, speichern (~1 Minute)
 fruehwarn status                           # letzter Lauf, Quellen, veraltete Reihen

@@ -115,9 +115,19 @@ create role dashboard_leser with login password '<mindestens 20 zufällige Zeich
 ```bash
 docker compose up -d
 cp .env.example .env
-pip install -r requirements.txt && pip install -e . --no-deps
+pip install --require-hashes --no-deps -r requirements.lock && pip install --no-deps --no-build-isolation -e .
 fruehwarn init-db && fruehwarn lauf
 ```
+
+Abhängigkeiten ändern: Version in `requirements.txt` anpassen, dann die Lockdatei mit allen indirekten
+Paketen und Prüfsummen neu erzeugen (`pip install pip-tools`):
+
+```bash
+pip-compile --allow-unsafe --generate-hashes --no-emit-index-url --strip-extras --output-file=requirements.lock requirements.txt
+```
+
+GitHub Actions installiert nur aus `requirements.lock` mit `--require-hashes`; ein Paket mit abweichender
+Prüfsumme bricht die Installation ab.
 
 Tests brauchen eine eigene, leere Datenbank. Sie wird bei jedem Lauf geleert:
 

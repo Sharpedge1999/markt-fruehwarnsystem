@@ -30,5 +30,6 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-      - run: pip install -r requirements.txt && pip install -e . --no-deps
+          cache-dependency-path: requirements.lock
+      - run: pip install --require-hashes --no-deps -r requirements.lock && pip install --no-deps --no-build-isolation -e .
       - run: pytest -q
