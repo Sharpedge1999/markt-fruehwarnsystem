@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "erstellt": "2026-11-07T15:49:12Z",
- "code": "0726929070744e742d89a2a0580b91502bd905e5",
+ "erstellt": "2026-11-07T16:13:27Z",
+ "code": "4f7edf60f9c783b627c4ae4761f0c5fac91e534f",
  "lauf": {
-  "id": 17,
+  "id": 18,
   "status": "ok",
   "ausloeser": "github-actions",
-  "gestartet": "2026-11-07T15:48:00Z",
-  "beendet": "2026-11-07T15:49:08Z",
+  "gestartet": "2026-11-07T16:12:15Z",
+  "beendet": "2026-11-07T16:13:23Z",
   "quellen": {
    "fed": "ok",
    "cboe": "ok",
