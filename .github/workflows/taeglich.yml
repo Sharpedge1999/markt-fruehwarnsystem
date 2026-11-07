@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
-      contents: write   # nur für die Lieferung auf den Branch daten; das Token erhält nur dieser Schritt
+      contents: write   # nur für Branch daten; das Token erhalten nur die beiden git-Schritte
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
@@ -30,9 +30,35 @@ jobs:
             echo "::error::Secret DATABASE_URL fehlt (siehe docs/einrichtung.md)."
             exit 1
           fi
+          echo "DATEN_DIR=$RUNNER_TEMP/daten" >> "$GITHUB_ENV"   # Arbeitsstand von Branch daten
       - uses: actions/checkout@v6
         with:
           persist-credentials: false   # kein Schreib-Token für Installation und Datenabruf
+      - name: Branch daten holen
+        # Nur git. Liefert den Arbeitsstand von daten für die AAII-Eingänge und die spätere Lieferung.
+        if: github.ref == 'refs/heads/main'
+        env:
+          LIEFER_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          basis=$(printf 'x-access-token:%s' "$LIEFER_TOKEN" | base64 -w0)
+          echo "::add-mask::$basis"
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+                 GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $basis"
+          set +e
+          git ls-remote --exit-code --heads origin daten > /dev/null
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ]; then
+            git fetch -q --depth 1 origin +daten:refs/remotes/origin/daten
+            git worktree add -q -B daten "$DATEN_DIR" refs/remotes/origin/daten
+          elif [ "$rc" -eq 2 ]; then
+            echo "Branch daten existiert noch nicht – wird angelegt."
+            git worktree add -q --orphan -b daten "$DATEN_DIR"
+          else
+            echo "::error::Branch daten nicht abfragbar (git ls-remote Exit $rc)."
+            exit 1
+          fi
       - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
@@ -42,6 +68,11 @@ jobs:
         run: pip install -r requirements.txt && pip install -e . --no-deps
       - name: Schema aktualisieren
         run: fruehwarn init-db
+      - name: AAII-Eingänge übernehmen
+        # Die Aufgabe „AAII erfassen (automatisch)“ legt neue Wochen als aaii/eingang/<Woche>.json auf
+        # Branch daten (ADR 0003). Geprüft wird wie beim Formular; der Lauf übernimmt sie in die Datenbank.
+        if: github.ref == 'refs/heads/main'
+        run: fruehwarn aaii-eingang "$DATEN_DIR/aaii/eingang" --ergebnis "$RUNNER_TEMP/aaii_ergebnis.json"
       - name: Laden, berechnen, speichern
         timeout-minutes: 20   # Abrufe haben zusätzlich ein eigenes Zeitbudget von 15 Minuten
         run: fruehwarn lauf --ausloeser github-actions
@@ -51,7 +82,7 @@ jobs:
           python3 src/fruehwarn/lieferung.py pruefen "$RUNNER_TEMP/export"
       - name: Auf Branch daten liefern
         # Nur von main. Fällt die Lieferung aus, bleibt das Manifest alt und der Veröffentlicher
-        # übernimmt nichts (ADR 0001). Dieser Schritt führt nur git aus und bekommt als einziger das Token.
+        # übernimmt nichts (ADR 0001). Dieser Schritt führt nur git und eine kurze Python-Routine aus.
         if: github.ref == 'refs/heads/main'
         env:
           LIEFER_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -63,35 +94,45 @@ jobs:
                  GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $basis"
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          ziel="$RUNNER_TEMP/daten"
 
-          set +e
-          git ls-remote --exit-code --heads origin daten > /dev/null
-          rc=$?
-          set -e
-          if [ "$rc" -eq 0 ]; then
-            git fetch -q --depth 1 origin +daten:refs/remotes/origin/daten
-            git worktree add -q -B daten "$ziel" refs/remotes/origin/daten
-          elif [ "$rc" -eq 2 ]; then
-            echo "Branch daten existiert noch nicht – wird angelegt."
-            git worktree add -q --orphan -b daten "$ziel"
-          else
-            echo "::error::Branch daten nicht abfragbar (git ls-remote Exit $rc)."
-            exit 1
+          mkdir -p "$DATEN_DIR/dashboard"
+          cp "$RUNNER_TEMP"/export/*.json "$DATEN_DIR/dashboard/"
+          git -C "$DATEN_DIR" add dashboard
+
+          # Übernommene AAII-Eingänge entfernen, abgelehnte nach aaii/abgelehnt/ verschieben
+          abgelehnt=0
+          if [ -f "$RUNNER_TEMP/aaii_ergebnis.json" ]; then
+            abgelehnt=$(python3 - "$RUNNER_TEMP/aaii_ergebnis.json" "$DATEN_DIR" <<'PY'
+          import json, os, subprocess, sys
+          ergebnisse, ziel = json.load(open(sys.argv[1], encoding="utf-8")), sys.argv[2]
+          n = 0
+          for e in ergebnisse:
+              quelle = os.path.join("aaii", "eingang", e["datei"])
+              if e["status"] == "uebernommen":
+                  subprocess.run(["git", "-C", ziel, "rm", "-q", "--", quelle], check=True)
+              else:
+                  os.makedirs(os.path.join(ziel, "aaii", "abgelehnt"), exist_ok=True)
+                  subprocess.run(["git", "-C", ziel, "mv", "--", quelle,
+                                  os.path.join("aaii", "abgelehnt", e["datei"])], check=True)
+                  n += 1
+          print(n)
+          PY
+            )
           fi
 
-          mkdir -p "$ziel/dashboard"
-          cp "$RUNNER_TEMP"/export/*.json "$ziel/dashboard/"
-          stichtag=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['stichtag'])" "$ziel/dashboard/manifest.json")
-          git -C "$ziel" add dashboard
-          git -C "$ziel" commit -q -m "Daten: Stichtag $stichtag (Lauf ${GITHUB_RUN_ID})"
+          stichtag=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['stichtag'])" "$DATEN_DIR/dashboard/manifest.json")
+          git -C "$DATEN_DIR" commit -q -m "Daten: Stichtag $stichtag (Lauf ${GITHUB_RUN_ID})"
           # Gepusht wird aus dem Hauptverzeichnis; Branches teilen sich alle Worktrees.
           if ! git push -q origin daten; then
             git fetch -q origin +daten:refs/remotes/origin/daten
-            git -C "$ziel" rebase -q refs/remotes/origin/daten
+            git -C "$DATEN_DIR" rebase -q refs/remotes/origin/daten
             git push -q origin daten
           fi
           echo "Geliefert auf Branch daten: Stichtag $stichtag" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$abgelehnt" -gt 0 ]; then
+            echo "::error::$abgelehnt AAII-Eingangsdatei(en) abgelehnt und nach aaii/abgelehnt/ verschoben."
+            exit 1
+          fi
       - name: Bericht und Prüfung
         # Läuft nach der Lieferung. Bei Problemen (Lauf „teilweise“, veraltete Reihen, auffällig kurze
         # Abrufe) wird der Workflow rot und GitHub schickt eine E-Mail; geliefert ist dann trotzdem.

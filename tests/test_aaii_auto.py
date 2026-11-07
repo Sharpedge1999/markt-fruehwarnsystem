@@ -23,8 +23,7 @@ def eingabe(**kw):
 def test_neue_woche_mit_bestaetigter_vorwoche():
     code, zeile, payload = aaii_auto.pruefen(eingabe(), GESPEICHERT, HEUTE)
     assert code == 0 and zeile.startswith("NEU: 2026-10-28 37.8/20.7/41.4") and "Vorwoche bestätigt" in zeile
-    assert payload == {"ref": "main", "inputs": {"datum": "2026-10-28", "bullisch": "37.8",
-                                                 "neutral": "20.7", "baerisch": "41.4"}}
+    assert payload == {"datum": "2026-10-28", "bullisch": 37.8, "neutral": 20.7, "baerisch": 41.4}
 
 
 def test_vorhandene_woche_wird_nicht_erneut_eingetragen():
@@ -36,7 +35,7 @@ def test_vorhandene_woche_wird_nicht_erneut_eingetragen():
 def test_abweichender_gespeicherter_wert_ist_korrektur():
     gespeichert = GESPEICHERT + [{"reihe": "aaii", "datum": "2026-10-28", "wert1": 30.0, "wert2": 28.5, "wert3": 41.5}]
     code, zeile, payload = aaii_auto.pruefen(eingabe(), gespeichert, HEUTE)
-    assert code == 0 and zeile.startswith("KORREKTUR") and payload["inputs"]["bullisch"] == "37.8"
+    assert code == 0 and zeile.startswith("KORREKTUR") and payload["bullisch"] == 37.8
 
 
 def test_vorwoche_weicht_ab_dann_nichts_eintragen():
@@ -73,17 +72,39 @@ def test_vorwoche_muss_sieben_tage_vorher_liegen():
 
 def test_komma_und_prozentzeichen():
     code, _, payload = aaii_auto.pruefen(eingabe(bullisch="37,8 %", neutral="20,7", baerisch="41,4%"), GESPEICHERT, HEUTE)
-    assert code == 0 and payload["inputs"] == {"datum": "2026-10-28", "bullisch": "37.8", "neutral": "20.7", "baerisch": "41.4"}
+    assert code == 0 and payload == {"datum": "2026-10-28", "bullisch": 37.8, "neutral": 20.7, "baerisch": 41.4}
 
 
-def test_kommandozeile_schreibt_dispatch(tmp_path, monkeypatch):
-    e, s, d = tmp_path / "e.json", tmp_path / "s.json", tmp_path / "d.json"
+def test_kommandozeile_schreibt_eingang_und_protokoll(tmp_path, monkeypatch):
+    e, s = tmp_path / "e.json", tmp_path / "s.json"
+    ordner, protokoll = tmp_path / "aaii" / "eingang", tmp_path / "aaii" / "protokoll" / "2026-10-29.txt"
     e.write_text(json.dumps(eingabe()), encoding="utf-8")
     s.write_text(json.dumps(GESPEICHERT), encoding="utf-8")
     monkeypatch.setattr(aaii_auto, "heute_berlin", lambda: HEUTE)
-    assert aaii_auto.main(["pruefen", str(e), str(s), str(d)]) == 0
-    assert json.loads(d.read_text(encoding="utf-8"))["inputs"]["datum"] == "2026-10-28"
-    # Unlesbare Eingabe: kein Dispatch
+    args = ["pruefen", str(e), str(s), str(ordner), str(protokoll)]
+    assert aaii_auto.main(args) == 0
+    assert json.loads((ordner / "2026-10-28.json").read_text(encoding="utf-8")) == {
+        "datum": "2026-10-28", "bullisch": 37.8, "neutral": 20.7, "baerisch": 41.4}
+    # Unlesbare Eingabe: keine weitere Eingangsdatei, aber ein Protokolleintrag
+    (ordner / "2026-10-28.json").unlink()
     e.write_text("kein json", encoding="utf-8")
-    d.unlink()
-    assert aaii_auto.main(["pruefen", str(e), str(s), str(d)]) == 1 and not d.exists()
+    assert aaii_auto.main(args) == 1 and not any(ordner.iterdir())
+    zeilen = protokoll.read_text(encoding="utf-8").splitlines()
+    assert len(zeilen) == 2
+    assert " Exit 0 NEU: 2026-10-28 37.8/20.7/41.4" in zeilen[0]
+    assert " Exit 1 UNGÜLTIG: Datei nicht lesbar" in zeilen[1]
+
+
+def test_vorhandene_woche_schreibt_nur_protokoll(tmp_path, monkeypatch):
+    gespeichert = GESPEICHERT + [{"reihe": "aaii", "datum": "2026-10-28", "wert1": 37.8, "wert2": 20.7, "wert3": 41.4}]
+    e, s = tmp_path / "e.json", tmp_path / "s.json"
+    e.write_text(json.dumps(eingabe()), encoding="utf-8")
+    s.write_text(json.dumps({"rows": gespeichert}), encoding="utf-8")
+    monkeypatch.setattr(aaii_auto, "heute_berlin", lambda: HEUTE)
+    ordner, protokoll = tmp_path / "eingang", tmp_path / "protokoll.txt"
+    assert aaii_auto.main(["pruefen", str(e), str(s), str(ordner), str(protokoll)]) == 10
+    assert not ordner.exists() and "VORHANDEN" in protokoll.read_text(encoding="utf-8")
+
+
+def test_falsche_argumentzahl():
+    assert aaii_auto.main(["pruefen", "a", "b", "c"]) == 2

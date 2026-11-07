@@ -58,9 +58,16 @@ Fehlt das Secret `DATABASE_URL`, bricht der Workflow mit einem Fehler ab (und Gi
 
 Die AAII-Umfrage erscheint donnerstags auf <https://www.aaii.com/sentimentsurvey>.
 
-**Automatisch (seit 30.10.2026):** Die geplante Claude-Aufgabe „AAII erfassen (automatisch)“ liest die
-Werte donnerstags und freitags um 19:40 Uhr. `src/fruehwarn/aaii_auto.py` prüft sie gegen die Vorwoche
-und startet bei neuen Werten den Workflow unten. Details: [claude/aaii_aufgabe.md](../claude/aaii_aufgabe.md).
+**Automatisch (seit 30.10.2026, Übergabe per Datei seit 07.11.2026, ADR 0003):**
+
+- Die geplante Claude-Aufgabe „AAII erfassen (automatisch)“ liest die Werte donnerstags und freitags um
+  19:40 Uhr. `src/fruehwarn/aaii_auto.py` prüft sie gegen die Vorwoche.
+- Bei neuen Werten legt die Aufgabe `aaii/eingang/<Woche>.json` auf den Branch `daten`. Jede
+  Entscheidung steht in `aaii/protokoll/<Datum>.txt`, auch „VORHANDEN“ und Fehlschläge.
+- Der nächste Tageslauf prüft die Datei wie das Formular und übernimmt sie (Schritt „AAII-Eingänge
+  übernehmen“). Danach entfernt er sie; eine abgelehnte Datei verschiebt er nach `aaii/abgelehnt/`
+  und wird rot.
+- Details: [claude/aaii_aufgabe.md](../claude/aaii_aufgabe.md).
 
 **Von Hand (Rückfall, ca. 1 Minute):**
 

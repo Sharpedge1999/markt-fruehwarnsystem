@@ -160,3 +160,25 @@ def test_export_mit_manifest_besteht_pruefung(testdb, ergebnis, tmp_path):
     db.lauf_beenden(testdb, db.lauf_starten(testdb, "test"), "fehler", None, None, "Abbruch")
     exportieren(testdb, str(tmp_path))
     assert any("Status" in g for g in lieferung.pruefen(str(tmp_path), jetzt))
+
+
+def test_aaii_eingang_wird_in_eingabe_gespeichert(testdb, tmp_path):
+    from fruehwarn.cli import aaii_eingang_uebernehmen
+    db.migrieren(testdb)
+    o = tmp_path / "eingang"
+    o.mkdir()
+    (o / "2026-10-21.json").write_text(json.dumps({"datum": "2026-10-21", "bullisch": 37.5, "neutral": 20.8,
+                                                   "baerisch": 41.7}), encoding="utf-8")
+    (o / "2026-10-14.json").write_text("kaputt", encoding="utf-8")
+    erg = aaii_eingang_uebernehmen(testdb, str(o), dt.date(2026, 10, 25))
+    assert [e["status"] for e in erg] == ["abgelehnt", "uebernommen"]
+    with testdb.cursor() as cur:
+        cur.execute("select reihe_id, datum::text, wert, quelle from eingabe order by reihe_id")
+        zeilen = cur.fetchall()
+    assert zeilen == [("aaii:bearish", "2026-10-21", 41.7, "aaii-aufgabe"),
+                      ("aaii:bullish", "2026-10-21", 37.5, "aaii-aufgabe"),
+                      ("aaii:neutral", "2026-10-21", 20.8, "aaii-aufgabe")]
+    # Der Tageslauf übernimmt die Eingabe in beobachtung
+    with testdb.transaction():
+        assert db.eingaben_uebernehmen(testdb) >= 3
+    assert db.reihen_laden(testdb, ["aaii:bullish"])["aaii:bullish"].iloc[-1] == 37.5

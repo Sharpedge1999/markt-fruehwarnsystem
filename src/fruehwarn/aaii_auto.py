@@ -2,17 +2,20 @@
 """Prüfung für die automatische AAII-Erfassung. Nur Standardbibliothek.
 
 Die geplante Claude-Aufgabe „AAII erfassen (automatisch)“ liest die Wochenwerte per WebFetch von
-aaii.com, schreibt sie als JSON und lässt dieses Skript entscheiden, ob der Workflow „AAII erfassen“
-gestartet wird. Die Aufgabe holt das Skript aus `main`, nicht aus `daten`.
+aaii.com, schreibt sie als JSON und lässt dieses Skript entscheiden. Bei neuen Werten legt das Skript
+eine Eingangsdatei an; die Aufgabe pusht sie auf den Branch `daten`, und der nächste Tageslauf von
+GitHub Actions übernimmt sie in die Datenbank (ADR 0003). Die Aufgabe holt das Skript aus `main`.
 
-    python3 aaii_auto.py pruefen <eingabe.json> <sammelreihen.json> <dispatch.json>
+    python3 aaii_auto.py pruefen <eingabe.json> <sammelreihen.json> <eingang-ordner> <protokoll.txt>
 
 eingabe.json:  {"datum": "JJJJ-MM-TT", "bullisch": 37.8, "neutral": 20.7, "baerisch": 41.4,
                 "vorwoche": {"datum": "JJJJ-MM-TT", "bullisch": ..., "neutral": ..., "baerisch": ...}}
 sammelreihen.json: Datensatz aus der Lieferung (Branch daten, dashboard/sammelreihen.json)
+eingang-ordner:    bei NEU oder KORREKTUR wird dort <Woche>.json geschrieben
+protokoll.txt:     jede Entscheidung wird mit Zeitstempel angehängt, auch VORHANDEN und UNGÜLTIG
 
 Gibt genau eine Zeile aus. Exit-Codes:
-    0  NEU oder KORREKTUR – dispatch.json ist geschrieben, der Workflow darf starten
+    0  NEU oder KORREKTUR – Eingangsdatei ist geschrieben
     10 VORHANDEN – die Woche ist mit denselben Werten gespeichert, nichts zu tun
     3  NICHT AKTUELL – die Seite zeigt noch keine Werte dieser Woche
     1  UNGÜLTIG – Eingabe unplausibel oder Vorwoche weicht ab; nichts eintragen
@@ -21,12 +24,12 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import sys
 
 MAX_ALTER_TAGE = 6       # Donnerstag/Freitag nach dem Wochenstichtag (Mittwoch): 1–2 Tage
 TOLERANZ = 0.05          # Prozentpunkte beim Abgleich mit gespeicherten Werten
 FELDER = ("bullisch", "neutral", "baerisch")
-WORKFLOW_FELDER = {"bullisch": "bullisch", "neutral": "neutral", "baerisch": "baerisch"}
 
 
 class Ungueltig(ValueError):
@@ -76,7 +79,7 @@ def _gleich(a: dict, b: dict) -> bool:
 
 
 def pruefen(eingabe: dict, sammelreihen: list[dict], heute: dt.date) -> tuple[int, str, dict | None]:
-    """Liefert (Exit-Code, Zeile, Dispatch-Payload oder None)."""
+    """Liefert (Exit-Code, Zeile, Inhalt der Eingangsdatei oder None)."""
     try:
         tag, werte = _woche(eingabe, "Woche")
     except Ungueltig as e:
@@ -109,26 +112,35 @@ def pruefen(eingabe: dict, sammelreihen: list[dict], heute: dt.date) -> tuple[in
     if alt and _gleich(werte, alt):
         return 10, f"VORHANDEN: {text}{hinweis}", None
     status = "KORREKTUR" if alt else "NEU"
-    payload = {"ref": "main", "inputs": {"datum": tag.isoformat(),
-                                         **{WORKFLOW_FELDER[f]: str(werte[f]) for f in FELDER}}}
-    return 0, f"{status}: {text}{hinweis}", payload
+    eingang = {"datum": tag.isoformat(), **{f: werte[f] for f in FELDER}}
+    return 0, f"{status}: {text}{hinweis}", eingang
+
+
+def _protokollieren(pfad: str, code: int, zeile: str) -> None:
+    os.makedirs(os.path.dirname(os.path.abspath(pfad)), exist_ok=True)
+    zeit = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with open(pfad, "a", encoding="utf-8") as fh:
+        fh.write(f"{zeit} Exit {code} {zeile}\n")
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 4 or argv[0] != "pruefen":
+    if len(argv) != 5 or argv[0] != "pruefen":
         print(__doc__, file=sys.stderr)
         return 2
+    _, pfad_eingabe, pfad_sammel, ordner, protokoll = argv
     try:
-        eingabe = json.load(open(argv[1], encoding="utf-8"))
-        sammel = json.load(open(argv[2], encoding="utf-8"))
+        eingabe = json.load(open(pfad_eingabe, encoding="utf-8"))
+        sammel = json.load(open(pfad_sammel, encoding="utf-8"))
         sammel = sammel.get("rows", sammel) if isinstance(sammel, dict) else sammel
     except (OSError, ValueError) as e:
-        print(f"UNGÜLTIG: Datei nicht lesbar ({type(e).__name__})")
-        return 1
-    code, zeile, payload = pruefen(eingabe if isinstance(eingabe, dict) else {}, sammel, heute_berlin())
-    if payload is not None:
-        with open(argv[3], "w", encoding="utf-8") as fh:
-            json.dump(payload, fh, ensure_ascii=False)
+        code, zeile, eingang = 1, f"UNGÜLTIG: Datei nicht lesbar ({type(e).__name__})", None
+    else:
+        code, zeile, eingang = pruefen(eingabe if isinstance(eingabe, dict) else {}, sammel, heute_berlin())
+    if eingang is not None:
+        os.makedirs(ordner, exist_ok=True)
+        with open(os.path.join(ordner, f"{eingang['datum']}.json"), "w", encoding="utf-8") as fh:
+            json.dump(eingang, fh, ensure_ascii=False)
+    _protokollieren(protokoll, code, zeile)
     print(zeile)
     return code
 

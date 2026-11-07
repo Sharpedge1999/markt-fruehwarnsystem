@@ -5,6 +5,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import sys
 
 from . import db, lauf
@@ -133,6 +134,53 @@ def aaii_pruefen(datum: str, bullisch: str, neutral: str, baerisch: str,
     return tag.isoformat(), werte
 
 
+AAII_EINGANG_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}\.json$")
+AAII_EINGANG_MAX_BYTES = 2000
+
+
+def aaii_eingaenge(ordner: str, heute: dt.date | None = None) -> list[dict]:
+    """Liest die AAII-Eingangsdateien, die die geplante Aufgabe auf den Branch `daten` legt (ADR 0003),
+    und prüft sie wie das Formular. Liefert je Datei {datei, status: uebernommen|abgelehnt, ...}.
+    Gespeichert wird hier nichts; das erledigt aaii_eingang_uebernehmen."""
+    if not os.path.isdir(ordner):
+        return []
+    ergebnisse = []
+    for name in sorted(os.listdir(ordner)):
+        pfad = os.path.join(ordner, name)
+        if not os.path.isfile(pfad):
+            continue
+        try:
+            if not AAII_EINGANG_NAME.match(name):
+                raise ValueError("Dateiname ist nicht <JJJJ-MM-TT>.json")
+            if os.path.getsize(pfad) > AAII_EINGANG_MAX_BYTES:
+                raise ValueError("Datei zu groß")
+            with open(pfad, encoding="utf-8") as fh:
+                d = json.load(fh)
+            if not isinstance(d, dict):
+                raise ValueError("kein JSON-Objekt")
+            datum, werte = aaii_pruefen(d.get("datum"), d.get("bullisch"), d.get("neutral"), d.get("baerisch"), heute)
+            if f"{datum}.json" != name:
+                raise ValueError(f"Datum {datum} passt nicht zum Dateinamen")
+            ergebnisse.append(dict(datei=name, status="uebernommen", datum=datum, werte=werte))
+        except (OSError, ValueError) as e:  # json.JSONDecodeError ist ein ValueError
+            # Der Grund kann Text aus der Datei enthalten: ohne Zeilenumbrüche und „::“, damit er im
+            # Protokoll von GitHub Actions keine Workflow-Befehle auslösen kann
+            grund = re.sub(r"[\r\n]+", " ", str(e))[:200].replace("::", ": :")
+            ergebnisse.append(dict(datei=name, status="abgelehnt", grund=grund))
+    return ergebnisse
+
+
+def aaii_eingang_uebernehmen(conn, ordner: str, heute: dt.date | None = None) -> list[dict]:
+    """Speichert alle gültigen Eingangsdateien in `eingabe` (eine Transaktion). Der folgende Tageslauf
+    übernimmt sie von dort in `beobachtung`."""
+    ergebnisse = aaii_eingaenge(ordner, heute)
+    with conn.transaction():
+        for e in ergebnisse:
+            if e["status"] == "uebernommen":
+                db.eingabe_speichern(conn, e["werte"], e["datum"], "aaii-aufgabe")
+    return ergebnisse
+
+
 def main(argv: list[str] | None = None) -> int:
     db.lade_env()
     p = argparse.ArgumentParser(prog="fruehwarn", description="Markt-Frühwarnsystem")
@@ -154,6 +202,9 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--neutral", required=True)
     s.add_argument("--baerisch", required=True)
     s.add_argument("--quelle", default="manuell")
+    s = sub.add_parser("aaii-eingang", help="AAII-Eingangsdateien (Branch daten, aaii/eingang/) übernehmen")
+    s.add_argument("ordner")
+    s.add_argument("--ergebnis", required=True, help="JSON-Datei mit dem Ergebnis je Eingangsdatei")
     s = sub.add_parser("bewertung", help="Bewährung der Indikatoren aus research/ übernehmen")
     s.add_argument("datei")
     s = sub.add_parser("status", help="Letzten Lauf und Datenstand anzeigen")
@@ -190,6 +241,20 @@ def main(argv: list[str] | None = None) -> int:
             print(f"AAII {aaii_datum} erfasst (Bullisch {aaii_werte['aaii:bullish']:.1f} %, "
                   f"Neutral {aaii_werte['aaii:neutral']:.1f} %, Bärisch {aaii_werte['aaii:bearish']:.1f} %); "
                   "wird beim nächsten täglichen Lauf übernommen.")
+        elif a.befehl == "aaii-eingang":
+            ergebnisse = aaii_eingang_uebernehmen(conn, a.ordner)
+            with open(a.ergebnis, "w", encoding="utf-8") as fh:
+                json.dump([{k: v for k, v in e.items() if k != "werte"} for e in ergebnisse], fh, ensure_ascii=False)
+            if not ergebnisse:
+                print("Keine AAII-Eingangsdateien.")
+            for e in ergebnisse:
+                if e["status"] == "uebernommen":
+                    w = e["werte"]
+                    print(f"AAII {e['datum']} übernommen ({w['aaii:bullish']:.1f} / {w['aaii:neutral']:.1f} / "
+                          f"{w['aaii:bearish']:.1f} %) aus {e['datei']}")
+                else:
+                    name = re.sub(r"[^A-Za-z0-9._-]", "_", e["datei"])
+                    print(f"::warning::AAII-Eingang {name} abgelehnt: {e['grund']}", file=sys.stderr)
         elif a.befehl == "bewertung":
             zeilen = json.load(open(a.datei, encoding="utf-8"))
             with conn.transaction():

@@ -19,14 +19,16 @@
 
 `src/fruehwarn/export.py` erzeugt genau diese Dateien.
 
-## Geplante Aufgabe „Markt-Frühwarnsystem aktualisieren“
+## Geplante Aufgabe „Markt-Frühwarnsystem aktualisieren“ (alt, abgeschaltet seit 07.11.2026)
 
-**Heute:**
+**Bis 07.11.2026:**
 
-- Läuft Mo–Sa 07:40 Uhr (Berlin).
-- Rechnet mit einer eingebetteten Komplettversion des Skripts (Kopie der Logik aus
-  `berechnung.py`, nicht automatisch geprüft) und lädt das Ergebnis ins Dashboard.
-- Daten liegen dabei nur als Dateien am Dashboard.
+- Lief Mo–Sa 07:40 Uhr (Berlin).
+- Rechnete mit einer eingebetteten Komplettversion des Skripts (Kopie der Logik aus
+  `berechnung.py`, nicht automatisch geprüft) und lud das Ergebnis ins Dashboard.
+- Daten lagen dabei nur als Dateien am Dashboard.
+- Seit Gate 1 abgeschaltet, nicht gelöscht: Bei einem Problem im LIVE-Betrieb lässt sie sich wieder
+  einschalten.
 
 **Ziel (ADR 0001, [docs/adr/0001-neon-nur-fuer-actions.md](../docs/adr/0001-neon-nur-fuer-actions.md)):**
 
@@ -42,9 +44,12 @@
    - Sie rechnet nicht, liest keine fremden Webseiten und hat keinen Datenbankzugang.
    - Prompt: [veroeffentlicher.md](veroeffentlicher.md).
 3. Damit gibt es nur noch eine Rechenlogik (dieses Repo) und eine Datenhaltung (PostgreSQL).
-4. AAII-Werte kommen über den Workflow „AAII erfassen“. Gestartet wird er automatisch von der geplanten
-   Aufgabe „AAII erfassen (automatisch)“, donnerstags und freitags um 19:40 Uhr (Prompt:
-   [aaii_aufgabe.md](aaii_aufgabe.md)). Von Hand bleibt er als Rückfall möglich.
+4. AAII-Werte liest die geplante Aufgabe „AAII erfassen (automatisch)“ donnerstags und freitags um
+   19:40 Uhr (Prompt: [aaii_aufgabe.md](aaii_aufgabe.md)).
+   - Sie legt neue Wochen als `aaii/eingang/<Woche>.json` auf den Branch `daten`; der nächste Tageslauf
+     übernimmt sie (ADR 0003).
+   - Jede Entscheidung steht in `aaii/protokoll/<Datum>.txt`.
+   - Der Workflow „AAII erfassen“ bleibt als Rückfall für die Erfassung von Hand.
 
 Ein direkter Zugriff der Claude-Aufgabe auf Neon ist verworfen: Port 5432 ist aus der Claude-Cloud
 nicht erreichbar (getestet 25.10.2026), und jeder andere Weg bräuchte Zugangsdaten in der Aufgabe.
@@ -62,3 +67,12 @@ nicht erreichbar (getestet 25.10.2026), und jeder andere Weg bräuchte Zugangsda
      übernehmen.
   2. Den Veröffentlicher auf LIVE umstellen, Zeitplan samstags 14:40 Uhr.
   3. Die alte Aufgabe abschalten.
+- **Gate 1 bestanden am 07.11.2026.**
+  - 31.10.–05.11. waren alle Lauftage identisch.
+  - Die Abweichungen vom 30.10. (Marktbreite, Abrufzeitpunkt) und 06./07.11. (fehlende AAII-Woche
+    04.11.) sind erklärt.
+  - Die AAII-Woche wurde nachgetragen; danach war die Lieferung mit dem Dashboard in allen 7
+    Datensätzen identisch. Bericht: `vergleich/2026-11-07-nachpruefung.md` auf Branch `daten`.
+  - Put-Call hatte keine Lücke.
+  - Der Veröffentlicher läuft seitdem LIVE. Die alte Aufgabe ist abgeschaltet, aber nicht gelöscht, und
+    bleibt als Rückfall bestehen.
