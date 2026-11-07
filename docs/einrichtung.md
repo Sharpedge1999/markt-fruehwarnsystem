@@ -21,6 +21,7 @@ Unter *Settings → Secrets and variables → Actions → New repository secret*
 | Name | Wert | Pflicht |
 |---|---|---|
 | `DATABASE_URL` | Verbindungsstring aus Schritt 1 | ja |
+| `DATABASE_URL_ADMIN` | Verbindungsstring der Eigentümerrolle, nur für „Schema aktualisieren“ (Abschnitt 4) | nein: ohne gilt `DATABASE_URL` |
 | `ALPHAVANTAGE_API_KEY` | kostenloser Schlüssel von <https://www.alphavantage.co/support/#api-key> | nein: ohne Schlüssel bleibt die Marktbreite auf dem letzten Stand |
 
 ## 3. Erster Lauf
@@ -90,25 +91,40 @@ delete from eingabe     where reihe_id like 'aaii:%' and datum = 'JJJJ-MM-TT';
 delete from beobachtung where reihe_id like 'aaii:%' and datum = 'JJJJ-MM-TT';
 ```
 
-## 4. Lesezugang für das Claude-Dashboard
+## 4. Eigene Rolle für den Tageslauf (ohne Schemarechte)
 
-Die geplante Claude-Aufgabe liest nur aus der Datenbank und trägt höchstens AAII-Werte ein. Dafür
-gibt es eine eigene Rolle mit minimalen Rechten. Im Neon **SQL Editor** ausführen:
+Bis zu diesem Schritt nutzt der Tageslauf die Eigentümerrolle: Ein Fehler im Code oder in einem Paket
+könnte Tabellen löschen oder leeren. Mit der Rolle `fruehwarn_lauf` kann er Daten lesen und schreiben,
+aber keine Tabellen anlegen, ändern, löschen oder leeren. Nur der Schritt „Schema aktualisieren“
+(`fruehwarn init-db`) behält die Eigentümerrolle. Dauer: etwa 10 Minuten.
 
-```sql
-create role dashboard_leser with login password '<mindestens 20 zufällige Zeichen>';
-```
+1. **Passwort wählen:** mindestens 24 Zeichen, nur Buchstaben und Ziffern (dann braucht der
+   Verbindungsstring keine Sonderzeichen-Kodierung), z. B. aus dem Passwort-Manager.
+2. **Rolle anlegen** im Neon **SQL Editor** (Datenbank wie in Schritt 1):
 
-- Die Rolle per SQL anlegen, nicht über die Rollen-Seite der Konsole: Dort angelegte Rollen werden
-  Mitglied von `neon_superuser` und hätten damit weitgehende Rechte.
-- Die Rechte setzt `fruehwarn init-db` bei jedem Lauf automatisch: Lesen auf allen Tabellen,
-  Schreiben nur auf `eingabe`.
-- Den Verbindungsstring dieser Rolle (Benutzer `dashboard_leser`, sonst wie oben) bekommt die
-  Claude-Aufgabe. Siehe [claude/README.md](../claude/README.md).
+   ```sql
+   create role fruehwarn_lauf with login password '<Passwort>';
+   ```
 
-> **Überholt durch ADR 0001 (25.10.2026):** Die Rolle `dashboard_leser` wird nicht angelegt. Nur
-> GitHub Actions verbindet sich mit Neon; die Claude-Aufgabe liest die Datensätze aus dem Repo.
-> Siehe [adr/0001-neon-nur-fuer-actions.md](adr/0001-neon-nur-fuer-actions.md).
+   - Per SQL anlegen, nicht über die Rollen-Seite der Konsole: Dort angelegte Rollen werden Mitglied
+     von `neon_superuser` und hätten weitgehende Rechte.
+   - Die Rechte setzt `fruehwarn init-db` bei jedem Lauf selbst: Lesen und Schreiben auf allen
+     Tabellen, keine Schemarechte.
+3. **Verbindungsstring bauen:** den bisherigen aus Schritt 1 nehmen und nur den Teil vor dem `@`
+   ersetzen: `postgresql://fruehwarn_lauf:<Passwort>@…`. Alles ab dem `@` (Host, Datenbank,
+   Parameter) bleibt gleich.
+4. **Secrets in GitHub** (*Settings → Secrets and variables → Actions*), in dieser Reihenfolge:
+   1. Neues Secret `DATABASE_URL_ADMIN` mit dem bisherigen Verbindungsstring der Eigentümerrolle
+      (in Neon unter *Connect* erneut kopieren; GitHub zeigt gespeicherte Secrets nicht wieder an).
+   2. Secret `DATABASE_URL` mit dem neuen String aus Schritt 3 überschreiben.
+5. **Prüfen:** *Actions → Tägliches Update → Run workflow*. Im Bericht am Ende steht
+   „Datenbankrolle: fruehwarn_lauf, Schemarechte: nein“.
+
+**Zurück:** `DATABASE_URL` wieder auf den Eigentümer-String setzen. Ohne `DATABASE_URL_ADMIN` nutzt
+auch „Schema aktualisieren“ `DATABASE_URL`, also genau das Verhalten vor diesem Schritt.
+
+> Bis 25.10.2026 stand hier die Rolle `dashboard_leser` für einen direkten Zugriff der Claude-Aufgabe.
+> Sie entfällt laut [adr/0001-neon-nur-fuer-actions.md](adr/0001-neon-nur-fuer-actions.md).
 
 ## Lokal entwickeln
 

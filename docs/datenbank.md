@@ -57,8 +57,11 @@ select id, gestartet, status, ergebnis ->> 'gesamt' as ampel from lauf order by 
 
 | Rolle | Rechte | Verwendet von |
 |---|---|---|
-| Eigentümer (Neon-Standard) | alles | GitHub Actions (`DATABASE_URL`), lokale Entwicklung |
-| `dashboard_leser` | Lesen auf allen Tabellen, Schreiben nur auf `eingabe` | Claude-Aufgabe |
+| Eigentümer (Neon-Standard) | alles | Schritt „Schema aktualisieren“ (`DATABASE_URL_ADMIN`), lokale Entwicklung |
+| `fruehwarn_lauf` | Lesen und Schreiben auf allen Tabellen, keine Schemarechte | Tageslauf und AAII-Formular (`DATABASE_URL`) |
+
+Solange `fruehwarn_lauf` nicht angelegt ist, nutzt der Tageslauf die Eigentümerrolle. Einrichtung:
+[einrichtung.md, Abschnitt 4](einrichtung.md). `fruehwarn status` zeigt die angemeldete Rolle.
 
 ## Skalierung
 

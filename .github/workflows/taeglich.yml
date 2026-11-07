@@ -68,6 +68,11 @@ jobs:
         id: install
         run: pip install --require-hashes --no-deps -r requirements.lock && pip install --no-deps --no-build-isolation -e .
       - name: Schema aktualisieren
+        # Migrationen brauchen die Eigentümerrolle (DATABASE_URL_ADMIN). Alle anderen Schritte laufen mit
+        # DATABASE_URL; ist das die Rolle fruehwarn_lauf, kann der Tageslauf keine Tabellen ändern oder löschen.
+        # Ohne DATABASE_URL_ADMIN gilt wie bisher DATABASE_URL (Übergang, docs/einrichtung.md Abschnitt 4).
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_ADMIN || secrets.DATABASE_URL }}
         run: fruehwarn init-db
       - name: AAII-Eingänge übernehmen
         # Die Aufgabe „AAII erfassen (automatisch)“ legt neue Wochen als aaii/eingang/<Woche>.json auf

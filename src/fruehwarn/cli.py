@@ -89,6 +89,10 @@ def _status(conn, markdown: bool) -> tuple[str, list[str]]:
     if fehler:
         z.append("")
         z.append(("```\n" + fehler[-1500:] + "\n```") if markdown else fehler[-1500:])
+    name, ddl = db.rolle(conn)
+    z.append("")
+    z.append(f"Datenbankrolle: {name}, Schemarechte: {'ja' if ddl else 'nein'}"
+             + (" (Tageslauf mit eigener Rolle ohne Schemarechte: docs/einrichtung.md, Abschnitt 4)" if ddl else ""))
     z.append("")
     z.append(("**Prüfung:** " if markdown else "Prüfung: ") + ("ok" if not probleme else "; ".join(probleme)))
     return "\n".join(z), probleme

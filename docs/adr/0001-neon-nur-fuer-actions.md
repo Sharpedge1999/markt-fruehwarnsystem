@@ -52,5 +52,7 @@ Der geplante Ausweg, die Claude-Aufgabe direkt mit Neon zu verbinden, trägt nic
   - Tagesstände nur anhängen statt überschreiben.
   - Point-in-time-Berechnung für `--stichtag`.
   - Eigene Rolle ohne DDL-Rechte für den Tageslauf; Migrationen getrennt vom Tageslauf.
+    Umgesetzt in Phase 2b (Rolle `fruehwarn_lauf`, Secret `DATABASE_URL_ADMIN` nur für `init-db`;
+    Einrichtung: `docs/einrichtung.md`, Abschnitt 4).
 - **Satellit:** Er liest später entweder die gelieferten Dateien oder bekommt eine eigene Leserolle als
   GitHub-Secret im eigenen Repo. Entscheidung in Phase 3.

@@ -199,3 +199,37 @@ def test_aaii_eingang_handeintrag_hat_vorrang(testdb, tmp_path):
     with testdb.cursor() as cur:
         cur.execute("select wert from eingabe where reihe_id = 'aaii:bullish' and datum = '2026-10-21'")
         assert cur.fetchone()[0] == 30.0
+
+
+def test_laufrolle_ohne_schemarechte(testdb, ergebnis):
+    """Mit der Rolle fruehwarn_lauf läuft der Tageslauf (lesen, schreiben, Lauf protokollieren, Ergebnis
+    speichern), aber Tabellen anlegen, löschen oder leeren schlägt fehl."""
+    from psycopg.conninfo import conninfo_to_dict, make_conninfo
+    with testdb.cursor() as cur:
+        cur.execute("select 1 from pg_roles where rolname = %s", (db.LAUFROLLE,))
+        if not cur.fetchone():
+            cur.execute(f"create role {db.LAUFROLLE} login password 'lauf_test'")
+    db.migrieren(testdb)
+    assert db.rolle(testdb)[1] is True  # Eigentümer bzw. Superuser im Test
+    p = conninfo_to_dict(os.environ["TEST_DATABASE_URL"])
+    p.update(user=db.LAUFROLLE, password="lauf_test")
+    lauf_conn = db.verbinden(make_conninfo(**p))
+    try:
+        assert db.rolle(lauf_conn) == (db.LAUFROLLE, False)
+        rid = "fred:T10Y3M"
+        with lauf_conn.transaction():
+            db.beobachtungen_schreiben(lauf_conn, {rid: _s({"2026-01-01": 1.0, "2026-01-02": 2.0})}, ersetzen=True)
+        with lauf_conn.transaction():  # Revision: Trigger schreibt beobachtung_revision
+            db.beobachtungen_schreiben(lauf_conn, {rid: _s({"2026-01-01": 1.0, "2026-01-02": 2.5})}, ersetzen=True)
+        lid = db.lauf_starten(lauf_conn, "test")
+        db.ergebnis_speichern(lauf_conn, ergebnis["stichtag"], ergebnis, lid)
+        db.lauf_beenden(lauf_conn, lid, "ok", {})
+        db.eingabe_speichern(lauf_conn, {"aaii:bullish": 30.0, "aaii:neutral": 30.0, "aaii:bearish": 40.0},
+                             "2026-01-07", "test")
+        for sql in ("create table angriff (i int)", "drop table beobachtung", "truncate beobachtung",
+                    "alter table beobachtung add column x int", "drop table beobachtung_revision"):
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                with lauf_conn.cursor() as cur:
+                    cur.execute(sql)
+    finally:
+        lauf_conn.close()
