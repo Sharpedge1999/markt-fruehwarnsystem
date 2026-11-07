@@ -463,8 +463,13 @@ def _ampel_verlauf(bewerten, HEUTE) -> list[dict]:
 
 
 def berechne(S: dict[str, pd.Series], heute=None) -> dict:
-    """Berechnet alle Dashboard-Zeilen zum Stichtag `heute` (Standard: heutiges Datum)."""
+    """Berechnet alle Dashboard-Zeilen zum Stichtag `heute` (Standard: heutiges Datum).
+
+    Point-in-time nach Datum: Beobachtungen nach dem Stichtag werden vorher entfernt, damit eine Berechnung
+    für einen vergangenen Tag keine späteren Daten sieht. Datenrevisionen bleiben unberücksichtigt: Gerechnet
+    wird mit dem heute gespeicherten Wert, nicht mit dem damals veröffentlichten (siehe beobachtung_revision)."""
     HEUTE = pd.Timestamp(heute) if heute is not None else pd.Timestamp(dt.date.today())
+    S = {k: v[v.index <= HEUTE] for k, v in S.items()}
     R = Reihen(S)
     st = Statusregeln(R)
     komp, roh, sent_index = _stimmung(R)
