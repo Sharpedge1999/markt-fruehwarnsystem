@@ -21,8 +21,13 @@ dann in die Aufgabe übernehmen. So bleibt der Prompt versioniert und prüfbar.
   Order eine Vorschau und eine eigene Bestätigung des Nutzers in einer späteren Interaktion.
 - **Prüfwerkzeug:** `src/fruehwarn/lieferung.py` aus `main`, nicht aus `daten`, damit die Lieferung
   nicht ihr eigenes Prüfwerkzeug mitbringt.
-- **Modus:** LIVE seit 07.11.2026 (Gate 1 bestanden, Nachprüfung `vergleich/2026-11-07-nachpruefung.md`
-  auf Branch `daten`). Vom 25.10. bis 07.11.2026 lief der Modus PROBELAUF; sein Prompt steht unten.
+- **Modus:** Gate 1 bestanden am 07.11.2026 (Nachprüfung `vergleich/2026-11-07-nachpruefung.md` auf
+  Branch `daten`); der LIVE-Prompt unten ist freigabebereit.
+  - Seit 07.11.2026 läuft die Aufgabe samstags um 14:40 Uhr, noch mit dem Prompt PROBELAUF.
+  - Den Prompt auszutauschen, hat der Sicherheitsfilter für automatisch freigegebene Aktionen abgelehnt.
+    Die Umstellung erfolgt mit Heikos ausdrücklicher Freigabe oder durch Einfügen des Prompts in den
+    Einstellungen der Aufgabe (Name dann „Markt-Frühwarnsystem veröffentlichen“).
+  - Vom 25.10. bis 07.11.2026 lief der Modus PROBELAUF täglich; sein Prompt steht unten.
 - **Protokoll:** Jede Veröffentlichung, Ablehnung oder jeder Fehlschlag steht in
   `veroeffentlichung/<Datum>.md` auf Branch `daten`.
 - **Herkunft:** Das Prüfskript verlangt, dass die letzte Änderung an `dashboard/` vom Lieferschritt des

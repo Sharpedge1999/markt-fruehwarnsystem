@@ -74,5 +74,11 @@ nicht erreichbar (getestet 25.10.2026), und jeder andere Weg bräuchte Zugangsda
   - Die AAII-Woche wurde nachgetragen; danach war die Lieferung mit dem Dashboard in allen 7
     Datensätzen identisch. Bericht: `vergleich/2026-11-07-nachpruefung.md` auf Branch `daten`.
   - Put-Call hatte keine Lücke.
-  - Der Veröffentlicher läuft seitdem LIVE. Die alte Aufgabe ist abgeschaltet, aber nicht gelöscht, und
-    bleibt als Rückfall bestehen.
+  - Die alte Aufgabe ist seit 07.11.2026 abgeschaltet, aber nicht gelöscht, und bleibt als Rückfall
+    bestehen.
+  - Der LIVE-Prompt steht in [veroeffentlicher.md](veroeffentlicher.md); der Zeitplan der Aufgabe ist auf
+    samstags 14:40 Uhr gestellt.
+  - Den Prompt in der Aufgabe auszutauschen, hat der Sicherheitsfilter für automatisch freigegebene
+    Aktionen am 07.11. abgelehnt. Die Umstellung braucht Heikos ausdrückliche Freigabe oder einen
+    manuellen Austausch in den Einstellungen der Aufgabe. Bis dahin vergleicht die Aufgabe samstags
+    nur, und das Dashboard bleibt auf dem Stand vom 07.11.
