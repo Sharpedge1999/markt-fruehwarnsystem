@@ -55,6 +55,8 @@ def _zahl(x, name: str) -> float:
 
 
 def _woche(d: dict, wo: str) -> tuple[dt.date, dict]:
+    if not isinstance(d, dict):
+        raise Ungueltig(f"{wo}: keine Angaben als JSON-Objekt")
     try:
         tag = dt.date.fromisoformat(str(d["datum"]).strip())
     except (KeyError, ValueError):
@@ -70,8 +72,8 @@ def _woche(d: dict, wo: str) -> tuple[dt.date, dict]:
 
 def gespeichert(sammelreihen: list[dict]) -> dict[str, dict]:
     """AAII-Wochen aus dem Dashboard-Datensatz: wert1 = bullisch, wert2 = neutral, wert3 = bärisch."""
-    return {r["datum"]: {"bullisch": r["wert1"], "neutral": r["wert2"], "baerisch": r["wert3"]}
-            for r in sammelreihen if r.get("reihe") == "aaii"}
+    return {r["datum"]: {"bullisch": r.get("wert1"), "neutral": r.get("wert2"), "baerisch": r.get("wert3")}
+            for r in sammelreihen if isinstance(r, dict) and r.get("reihe") == "aaii" and "datum" in r}
 
 
 def _gleich(a: dict, b: dict) -> bool:
@@ -135,7 +137,11 @@ def main(argv: list[str]) -> int:
     except (OSError, ValueError) as e:
         code, zeile, eingang = 1, f"UNGÜLTIG: Datei nicht lesbar ({type(e).__name__})", None
     else:
-        code, zeile, eingang = pruefen(eingabe if isinstance(eingabe, dict) else {}, sammel, heute_berlin())
+        try:
+            code, zeile, eingang = pruefen(eingabe if isinstance(eingabe, dict) else {},
+                                           sammel if isinstance(sammel, list) else [], heute_berlin())
+        except Exception as e:  # nie ohne Protokoll enden (ADR 0003)
+            code, zeile, eingang = 1, f"UNGÜLTIG: interner Fehler ({type(e).__name__})", None
     if eingang is not None:
         os.makedirs(ordner, exist_ok=True)
         with open(os.path.join(ordner, f"{eingang['datum']}.json"), "w", encoding="utf-8") as fh:

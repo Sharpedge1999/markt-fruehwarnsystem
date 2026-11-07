@@ -11,12 +11,17 @@ dann in die Aufgabe übernehmen.
 - **Zeitplan:** donnerstags und freitags 19:40 Uhr (Europe/Berlin). AAII veröffentlicht donnerstags.
   - Der Freitagslauf holt einen fehlgeschlagenen Donnerstag nach.
   - Liegt die Eingangsdatei vom Donnerstag noch unverarbeitet auf `daten`, schreibt er sie mit
-    denselben Werten erneut; das ist unschädlich.
+    denselben Werten erneut; git sieht dann keine Änderung.
+  - Lehnt der Tageslauf eine Datei ab, verschiebt er sie mit Lauf-Nummer im Namen nach
+    `aaii/abgelehnt/`. Eine zweite Ablehnung derselben Woche kollidiert deshalb nicht.
   - Der Wert ist damit im Samstagslauf von GitHub Actions und in der Veröffentlichung am Samstag um
     14:40 Uhr, sofern GitHub den Samstagslauf vor 13:40 UTC startet.
 - **Sicherungen:**
-  - Das Skript trägt nur ein, wenn die gelesene Vorwoche mit dem gespeicherten Wert übereinstimmt
-    (±0,05 Punkte). Das fängt Lesefehler von WebFetch ab.
+  - Ist die Vorwoche gespeichert, trägt das Skript nur ein, wenn die gelesene Vorwoche damit
+    übereinstimmt (±0,05 Punkte). Das fängt Lesefehler von WebFetch ab. Ist sie nicht gespeichert,
+    trägt es ohne Abgleich ein und vermerkt das im Protokoll.
+  - Wurde die Woche bereits von Hand erfasst (Formular), hat der Handeintrag Vorrang. Der Tageslauf
+    überspringt die Datei mit einer Warnung.
   - Die Woche muss ein Mittwoch sein und darf höchstens 6 Tage zurückliegen.
   - Die Summe der drei Werte muss zwischen 99 und 101 liegen.
   - Der Tageslauf prüft die Datei noch einmal. Eine abgelehnte Datei landet in `aaii/abgelehnt/`, und

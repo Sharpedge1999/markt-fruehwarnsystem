@@ -182,3 +182,20 @@ def test_aaii_eingang_wird_in_eingabe_gespeichert(testdb, tmp_path):
     with testdb.transaction():
         assert db.eingaben_uebernehmen(testdb) >= 3
     assert db.reihen_laden(testdb, ["aaii:bullish"])["aaii:bullish"].iloc[-1] == 37.5
+
+
+def test_aaii_eingang_handeintrag_hat_vorrang(testdb, tmp_path):
+    from fruehwarn.cli import aaii_eingang_uebernehmen
+    db.migrieren(testdb)
+    with testdb.transaction():
+        db.eingabe_speichern(testdb, {"aaii:bullish": 30.0, "aaii:neutral": 30.0, "aaii:bearish": 40.0},
+                             "2026-10-21", "github-formular")
+    o = tmp_path / "eingang"
+    o.mkdir()
+    (o / "2026-10-21.json").write_text(json.dumps({"datum": "2026-10-21", "bullisch": 37.5, "neutral": 20.8,
+                                                   "baerisch": 41.7}), encoding="utf-8")
+    erg = aaii_eingang_uebernehmen(testdb, str(o), dt.date(2026, 10, 25))
+    assert erg[0]["status"] == "uebersprungen" and "github-formular" in erg[0]["grund"]
+    with testdb.cursor() as cur:
+        cur.execute("select wert from eingabe where reihe_id = 'aaii:bullish' and datum = '2026-10-21'")
+        assert cur.fetchone()[0] == 30.0

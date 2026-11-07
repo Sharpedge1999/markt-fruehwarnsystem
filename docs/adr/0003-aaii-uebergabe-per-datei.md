@@ -43,7 +43,22 @@
   oder Freitagabend sind damit spätestens im Samstagslauf und in der Veröffentlichung am Samstag um
   14:40 Uhr, sofern GitHub den Samstagslauf vor 13:40 UTC startet.
 - **Konflikt:** Ändert die Aufgabe eine Eingangsdatei, während der Tageslauf sie entfernt, scheitert der
-  Rebase. Der Lauf wird rot, und der nächste Lauf übernimmt die neue Fassung.
+  Rebase. Der Lauf wird rot, und die Lieferung dieses Tages fällt aus. Der nächste Lauf übernimmt die
+  neue Fassung und liefert wieder.
+- **Handeintrag hat Vorrang:** Ist eine Woche schon über das Formular erfasst, überspringt der Tageslauf
+  die Eingangsdatei mit einer Warnung.
+- **Fehler im Übernahme-Schritt:** Er hält den Tageslauf nicht auf (`continue-on-error`). Die Dateien
+  bleiben liegen, und der Lieferschritt macht den Lauf am Ende rot.
+- **Restrisiko Schreibrecht:** Jede Claude-Aufgabe mit Schreibrecht auf `daten` könnte auch
+  `dashboard/` und das Manifest ändern, auch die AAII-Aufgabe, die eine fremde Webseite liest.
+  - Gegenmaßnahmen:
+    - Die Prompts erlauben nur bestimmte Ordner.
+    - `lieferung.py pruefen --herkunft` verlangt, dass die letzte Änderung an `dashboard/` vom
+      Lieferschritt stammt (Autor und Betreff).
+    - Geprüft wird genau die Datei, die hochgeladen wird.
+    - Meldungen geben nur bereinigte Werte aus.
+  - Autor und Betreff lassen sich fälschen. Ein echter Herkunftsnachweis (signierte Commits oder ein
+    eigener Branch mit Schutzregel für GitHub Actions) bleibt eine Option für später.
 
 ## Verworfene Alternativen
 

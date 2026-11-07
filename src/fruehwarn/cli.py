@@ -147,9 +147,11 @@ def aaii_eingaenge(ordner: str, heute: dt.date | None = None) -> list[dict]:
     ergebnisse = []
     for name in sorted(os.listdir(ordner)):
         pfad = os.path.join(ordner, name)
-        if not os.path.isfile(pfad):
+        if os.path.isdir(pfad) and not os.path.islink(pfad):
             continue
         try:
+            if os.path.islink(pfad) or not os.path.isfile(pfad):
+                raise ValueError("keine normale Datei")
             if not AAII_EINGANG_NAME.match(name):
                 raise ValueError("Dateiname ist nicht <JJJJ-MM-TT>.json")
             if os.path.getsize(pfad) > AAII_EINGANG_MAX_BYTES:
@@ -170,14 +172,28 @@ def aaii_eingaenge(ordner: str, heute: dt.date | None = None) -> list[dict]:
     return ergebnisse
 
 
+AAII_AUFGABE_QUELLE = "aaii-aufgabe"
+
+
 def aaii_eingang_uebernehmen(conn, ordner: str, heute: dt.date | None = None) -> list[dict]:
     """Speichert alle gültigen Eingangsdateien in `eingabe` (eine Transaktion). Der folgende Tageslauf
-    übernimmt sie von dort in `beobachtung`."""
+    übernimmt sie von dort in `beobachtung`. Eine Woche, die von Hand erfasst wurde (andere Quelle als
+    die Aufgabe), bleibt unverändert: Der Handeintrag hat Vorrang; die Datei gilt als erledigt."""
     ergebnisse = aaii_eingaenge(ordner, heute)
     with conn.transaction():
         for e in ergebnisse:
-            if e["status"] == "uebernommen":
-                db.eingabe_speichern(conn, e["werte"], e["datum"], "aaii-aufgabe")
+            if e["status"] != "uebernommen":
+                continue
+            with conn.cursor() as cur:
+                cur.execute("""select distinct quelle from eingabe
+                               where reihe_id like 'aaii:%%' and datum = %s and quelle <> %s""",
+                            (e["datum"], AAII_AUFGABE_QUELLE))
+                hand = [q for (q,) in cur.fetchall()]
+            if hand:
+                e["status"] = "uebersprungen"
+                e["grund"] = f"Woche bereits von Hand erfasst (Quelle {', '.join(sorted(hand))}); Handeintrag bleibt"
+                continue
+            db.eingabe_speichern(conn, e["werte"], e["datum"], AAII_AUFGABE_QUELLE)
     return ergebnisse
 
 
@@ -254,7 +270,8 @@ def main(argv: list[str] | None = None) -> int:
                           f"{w['aaii:bearish']:.1f} %) aus {e['datei']}")
                 else:
                     name = re.sub(r"[^A-Za-z0-9._-]", "_", e["datei"])
-                    print(f"::warning::AAII-Eingang {name} abgelehnt: {e['grund']}", file=sys.stderr)
+                    wort = "übersprungen" if e["status"] == "uebersprungen" else "abgelehnt"
+                    print(f"::warning::AAII-Eingang {name} {wort}: {e['grund']}", file=sys.stderr)
         elif a.befehl == "bewertung":
             zeilen = json.load(open(a.datei, encoding="utf-8"))
             with conn.transaction():

@@ -108,3 +108,20 @@ def test_vorhandene_woche_schreibt_nur_protokoll(tmp_path, monkeypatch):
 
 def test_falsche_argumentzahl():
     assert aaii_auto.main(["pruefen", "a", "b", "c"]) == 2
+
+
+@pytest.mark.parametrize("vorwoche", ["n/a", [1, 2], 5])
+def test_vorwoche_kein_objekt(vorwoche):
+    code, zeile, payload = aaii_auto.pruefen(eingabe(vorwoche=vorwoche), GESPEICHERT, HEUTE)
+    assert code == 1 and "Vorwoche" in zeile and payload is None
+
+
+def test_kaputte_sammelreihen_werden_protokolliert(tmp_path, monkeypatch):
+    e, s = tmp_path / "e.json", tmp_path / "s.json"
+    e.write_text(json.dumps(eingabe()), encoding="utf-8")
+    s.write_text(json.dumps(["text", 5, {"reihe": "aaii", "datum": "2026-10-21", "wert1": "x", "wert2": 1, "wert3": 1}]),
+                 encoding="utf-8")
+    monkeypatch.setattr(aaii_auto, "heute_berlin", lambda: HEUTE)
+    protokoll = tmp_path / "p.txt"
+    assert aaii_auto.main(["pruefen", str(e), str(s), str(tmp_path / "eingang"), str(protokoll)]) == 1
+    assert "UNGÜLTIG: interner Fehler (ValueError)" in protokoll.read_text(encoding="utf-8")

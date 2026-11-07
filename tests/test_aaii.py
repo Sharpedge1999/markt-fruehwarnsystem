@@ -72,3 +72,14 @@ def test_eingang_grund_ohne_workflow_befehle(tmp_path):
     _eingang(o, "2026-10-21.json", {"datum": "x\n::error::boese", "bullisch": 1, "neutral": 1, "baerisch": 1})
     grund = aaii_eingaenge(str(o), HEUTE)[0]["grund"]
     assert "\n" not in grund and "::" not in grund
+
+
+def test_eingang_symlink_wird_abgelehnt(tmp_path):
+    import os
+    o = tmp_path / "eingang"
+    _eingang(tmp_path / "draussen", "geheim.json", {"datum": "2026-10-21", "bullisch": 37.5, "neutral": 20.8, "baerisch": 41.7})
+    o.mkdir()
+    os.symlink(tmp_path / "draussen" / "geheim.json", o / "2026-10-21.json")
+    (o / "unterordner").mkdir()
+    e = aaii_eingaenge(str(o), HEUTE)
+    assert [(x["datei"], x["status"]) for x in e] == [("2026-10-21.json", "abgelehnt")]

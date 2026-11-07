@@ -5,7 +5,7 @@ GitHub Actions liefert die Datensätze auf den Branch `daten` (dashboard/). Die 
 holt dieses Skript aus `main` – nicht aus `daten`, damit die Lieferung nicht ihr eigenes Prüfwerkzeug
 mitbringt – und führt es ohne Installation aus:
 
-    python3 lieferung.py pruefen <lieferung>                      # Exit 0 = veröffentlichen erlaubt
+    python3 lieferung.py pruefen <lieferung> [--herkunft <repo>]  # Exit 0 = veröffentlichen erlaubt
     python3 lieferung.py vergleichen <dashboard> <lieferung>      # Markdown-Bericht auf stdout
     python3 lieferung.py bericht <dashboard> <lieferung> <ordner> # Prüfung + Vergleich als <ordner>/<Datum>.md;
                                                                   # gibt nur eine Zusammenfassungszeile aus
@@ -58,6 +58,13 @@ def heute_berlin(jetzt: dt.datetime | None = None) -> dt.date:
 # ---------------------------------------------------------------------------
 # Manifest prüfen
 # ---------------------------------------------------------------------------
+def _sicher(x, n: int = 40) -> str:
+    """Wert aus dem Manifest für Meldungen: nur harmlose Zeichen, gekürzt. Die Meldungen landen im Kontext
+    der Veröffentlichungs-Aufgabe; Text aus der Lieferung soll dort nichts anstoßen können."""
+    s = "".join(c if c.isascii() and (c.isalnum() or c in " ._-+") else "_" for c in str(x))
+    return s[:n]
+
+
 def pruefen(ordner: str, jetzt: dt.datetime | None = None) -> list[str]:
     """Liefert die Liste der Gründe gegen eine Veröffentlichung; leer heißt: veröffentlichen erlaubt.
     Veröffentlicht wird nur eine Lieferung aus einem erfolgreichen Lauf, deren Stichtag höchstens
@@ -66,14 +73,16 @@ def pruefen(ordner: str, jetzt: dt.datetime | None = None) -> list[str]:
     pfad = os.path.join(ordner, "manifest.json")
     try:
         m = json.load(open(pfad, encoding="utf-8"))
+        if not isinstance(m, dict):
+            raise ValueError("kein JSON-Objekt")
     except (OSError, ValueError) as e:
-        return [f"manifest.json nicht lesbar: {e}"]
+        return [f"manifest.json nicht lesbar ({type(e).__name__})"]
     gruende = []
     if m.get("schema") != MANIFEST_SCHEMA:
-        gruende.append(f"Manifest-Schema {m.get('schema')} statt {MANIFEST_SCHEMA}")
-    lauf = m.get("lauf") or {}
+        gruende.append(f"Manifest-Schema {_sicher(m.get('schema'))} statt {MANIFEST_SCHEMA}")
+    lauf = m.get("lauf") if isinstance(m.get("lauf"), dict) else {}
     if lauf.get("status") not in ERLAUBTE_STATUS:
-        gruende.append(f"letzter Lauf hat Status „{lauf.get('status')}“")
+        gruende.append(f"letzter Lauf hat Status „{_sicher(lauf.get('status'))}“")
     heute = heute_berlin(jetzt)
     try:
         stichtag = dt.date.fromisoformat(str(m.get("stichtag")))
@@ -83,7 +92,7 @@ def pruefen(ordner: str, jetzt: dt.datetime | None = None) -> list[str]:
             gruende.append(f"Stichtag {stichtag} ist {(heute - stichtag).days} Tage alt "
                            f"(Grenze {MAX_ALTER_TAGE}, heute {heute})")
     except ValueError:
-        gruende.append(f"Stichtag „{m.get('stichtag')}“ fehlt oder ist ungültig")
+        gruende.append(f"Stichtag „{_sicher(m.get('stichtag'))}“ fehlt oder ist ungültig")
     try:
         erstellt = dt.datetime.strptime(m["erstellt"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
         alter = (jetzt - erstellt).total_seconds() / 3600
@@ -93,22 +102,54 @@ def pruefen(ordner: str, jetzt: dt.datetime | None = None) -> list[str]:
             gruende.append("Lieferung trägt einen Zeitstempel in der Zukunft")
     except (KeyError, TypeError, ValueError):
         gruende.append("Zeitstempel „erstellt“ fehlt oder ist ungültig")
-    datensaetze = m.get("datensaetze") or {}
+    datensaetze = m.get("datensaetze") if isinstance(m.get("datensaetze"), dict) else {}
     for name in SCHLUESSEL:
         eintrag = datensaetze.get(name)
-        if not eintrag:
+        if not isinstance(eintrag, dict):
             gruende.append(f"{name}: fehlt im Manifest")
             continue
+        # Geprüft wird genau die Datei, die die Aufgabe hochlädt (<name>.json), nie ein anderer Pfad
+        if eintrag.get("datei") != f"{name}.json":
+            gruende.append(f"{name}: Manifest nennt Datei „{_sicher(eintrag.get('datei'))}“ statt {name}.json")
+            continue
         try:
-            inhalt = open(os.path.join(ordner, eintrag["datei"]), "rb").read()
-        except (OSError, KeyError, TypeError):
-            gruende.append(f"{name}: Datei {eintrag.get('datei')} fehlt")
+            inhalt = open(os.path.join(ordner, f"{name}.json"), "rb").read()
+        except OSError:
+            gruende.append(f"{name}: Datei {name}.json fehlt")
             continue
         if hashlib.sha256(inhalt).hexdigest() != eintrag.get("sha256"):
             gruende.append(f"{name}: Prüfsumme stimmt nicht")
         elif not eintrag.get("zeilen"):
             gruende.append(f"{name}: leer")
     return gruende
+
+
+HERKUNFT_AUTOR = "github-actions[bot]"
+HERKUNFT_BETREFF = "Daten: Stichtag "
+
+
+def herkunft_pruefen(repo: str) -> list[str]:
+    """Prüft, dass der letzte Commit, der dashboard/ geändert hat, von GitHub Actions stammt (Autor und
+    Betreff des Lieferschritts). Das fängt Fehlgriffe anderer Aufgaben ab; gefälscht werden kann es von
+    jedem mit Schreibrecht auf den Branch (Restrisiko, ADR 0003)."""
+    import subprocess
+
+    def git(*args):
+        return subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, timeout=30)
+
+    r = git("log", "-1", "--format=%H%x1f%an%x1f%s", "--", "dashboard")
+    if r.returncode != 0 or not r.stdout.strip():
+        return ["Herkunft nicht prüfbar: kein Commit für dashboard/ gefunden"]
+    sha, autor, betreff = (r.stdout.strip().split("\x1f") + ["", ""])[:3]
+    s = git("rev-parse", "--git-path", "shallow")
+    if s.returncode == 0:
+        pfad = s.stdout.strip()
+        pfad = pfad if os.path.isabs(pfad) else os.path.join(repo, pfad)
+        if os.path.exists(pfad) and sha in open(pfad, encoding="utf-8").read().split():
+            return ["Herkunft nicht prüfbar: Historie des Klons zu kurz (tiefer klonen)"]
+    if autor != HERKUNFT_AUTOR or not betreff.startswith(HERKUNFT_BETREFF):
+        return [f"letzte Änderung an dashboard/ stammt nicht vom Tageslauf (Autor „{_sicher(autor)}“)"]
+    return []
 
 
 # ---------------------------------------------------------------------------
@@ -247,14 +288,19 @@ def bericht(alt_ordner: str, neu_ordner: str, ziel_ordner: str, jetzt: dt.dateti
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) == 2 and argv[0] == "pruefen":
+    if argv[:1] == ["pruefen"] and (len(argv) == 2 or (len(argv) == 4 and argv[2] == "--herkunft")):
         gruende = pruefen(argv[1])
+        if len(argv) == 4:
+            gruende += herkunft_pruefen(argv[3])
         if gruende:
             print("MANIFEST FEHLER: " + "; ".join(gruende))
             return 1
         m = json.load(open(os.path.join(argv[1], "manifest.json"), encoding="utf-8"))
-        print(f"MANIFEST OK: Stichtag {m.get('stichtag')}, Lauf {m['lauf'].get('id')} ({m['lauf'].get('status')}), "
-              f"erstellt {m.get('erstellt')}")
+        lauf_id = m["lauf"].get("id")
+        lauf_id = lauf_id if isinstance(lauf_id, int) and not isinstance(lauf_id, bool) else "?"
+        # Nur geprüfte Felder ausgeben: Stichtag und Zeitstempel sind validiert, Status ist ok/teilweise
+        print(f"MANIFEST OK: Stichtag {m['stichtag']}, Lauf {lauf_id} ({m['lauf']['status']}), "
+              f"erstellt {m['erstellt']}")
         return 0
     if len(argv) == 3 and argv[0] == "vergleichen":
         _, md = vergleichen(argv[1], argv[2])
