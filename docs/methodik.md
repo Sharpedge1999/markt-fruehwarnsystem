@@ -1,7 +1,8 @@
 # Methodik
 
-Stand v3, 25.10.2026. Maßgeblich ist der Code in `src/fruehwarn/berechnung.py`; dieses Dokument fasst
-ihn zusammen.
+Stand v3, 25.10.2026. Maßgeblich sind die Schwellen im Regel-Register `src/fruehwarn/regeln.py` und
+der Code in `src/fruehwarn/berechnung.py`; dieses Dokument fasst sie zusammen. Der Test
+`tests/test_regeln.py` prüft, dass die Schwellen in den Tabellen unten mit dem Register übereinstimmen.
 
 ## Indikatoren und Ampelregeln
 
