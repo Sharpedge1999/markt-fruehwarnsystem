@@ -22,7 +22,7 @@ import pandas as pd
 
 from .regeln import (AAII_MITTEL, AAII_SPANNE, ERGAENZEND, REGELN, RISIKO_GLAETTUNG, RISIKO_MAX_ZUSTAND,
                      RISIKO_SCHWELLEN, RISIKO_START, RISIKO_TEST_AB, SENT_MIN_KOMPONENTEN, STABILITAET, STIMMUNG,
-                     UEBERHITZT_BUFFETT, UEBERHITZT_CAPE, UEBERHITZUNG, VERZUG, gesamt, saeule, sent_label,
+                     UEBERHITZUNG, VERZUG, gesamt, saeule, sent_label,
                      sent_status, verzug_tage)
 
 __all__ = ["berechne", "asof", "gesamt", "saeule", "sent_label", "sent_status"]
@@ -94,7 +94,7 @@ class Statusregeln:
         r63 = s.rolling(63).mean()
         inv = r63[g.trifft("rot", r63)]  # Inversion: 63-Tage-Mittel unter der roten Schwelle
         ende_inv = inv.index[-1] if len(inv) else None
-        kurz_nach_inv = ende_inv is not None and (d - ende_inv).days <= 365 and m > g.rot
+        kurz_nach_inv = ende_inv is not None and (d - ende_inv).days <= 365 and m > g.rot  # direkt: wieder positiv
         prob = 0.5 * (1 + math.erf((g.modell["nyfed_a"] - g.modell["nyfed_b"] * m) / math.sqrt(2)))
         st = "rot" if g.trifft("rot", m) else "gelb" if (g.trifft("gelb", m) or kurz_nach_inv) else "gruen"
         return st, m, prob, s.index[-1]
@@ -310,11 +310,12 @@ def _korrekturrisiko(R: Reihen, B: dict, HEUTE):
     claims_up_m = MSl((R.claims / R.claims.rolling(52).min() - 1) * 100)
     rmon = pd.date_range(RISIKO_START, spx_m.index[-1], freq="MS")
     flags = pd.DataFrame({
-        "zinskurve": curve_m.reindex(rmon) < G["zinskurve"].monat["rot"],
-        "kredit": (credit_m - credit_m.rolling(6).min()).reindex(rmon) >= G["hy_spread"].monat["anstieg_rot"],
-        "sahm": R.sahm.shift(1).reindex(rmon) >= G["sahm"].monat["rot"],
-        "erstantraege": claims_up_m.reindex(rmon) >= G["erstantraege"].monat["rot"],
-        "nfci": MSl(R.nfci).reindex(rmon) > G["nfci"].monat["rot"],
+        "zinskurve": G["zinskurve"].trifft_monat("rot", curve_m.reindex(rmon)),
+        "kredit": G["hy_spread"].trifft_monat("anstieg_rot", (credit_m - credit_m.rolling(6).min()).reindex(rmon)),
+        "sahm": G["sahm"].trifft_monat("rot", R.sahm.shift(1).reindex(rmon)),
+        "erstantraege": G["erstantraege"].trifft_monat("rot", claims_up_m.reindex(rmon)),
+        "nfci": G["nfci"].trifft_monat("rot", MSl(R.nfci).reindex(rmon)),
+        # direkt: unter 97 % der 10-Monats-Linie (Operator wie die Tagesregel „trend“: <)
         "trend": (spx_m < spx_m.rolling(10).mean() * G["trend"].monat["faktor"]).reindex(rmon),
     }).fillna(False)
     zst = flags.sum(axis=1).clip(upper=RISIKO_MAX_ZUSTAND).astype(int)
@@ -366,8 +367,8 @@ def _korrekturrisiko(R: Reihen, B: dict, HEUTE):
             zeile[f"oos_eintritt{g_}"] = r2(d_[f"eintritt{g_}"].mean() * 100) if len(d_) else None
         risiko.append(zeile)
     bf_ = R.buffett.copy(); bf_.index = bf_.index + pd.DateOffset(months=5)
-    ueb_hist = ((R.cape.reindex(rmon, method="ffill") >= UEBERHITZT_CAPE)
-                | (bf_.resample("MS").ffill().reindex(rmon) >= UEBERHITZT_BUFFETT))
+    ueb_hist = (G["cape"].trifft("rot", R.cape.reindex(rmon, method="ffill"))
+                | G["buffett"].trifft("rot", bf_.resample("MS").ffill().reindex(rmon)))
     yk = Y[RISIKO_SCHWELLEN[0]].dropna()
     m0 = (zst.loc[yk.index] == 0)
     u0 = ueb_hist.loc[yk.index]

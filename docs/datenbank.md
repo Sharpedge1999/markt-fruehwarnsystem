@@ -58,7 +58,7 @@ select id, gestartet, status, ergebnis ->> 'gesamt' as ampel from lauf order by 
 | Rolle | Rechte | Verwendet von |
 |---|---|---|
 | Eigentümer (Neon-Standard) | alles | Schritt „Schema aktualisieren“ (`DATABASE_URL_ADMIN`), lokale Entwicklung |
-| `fruehwarn_lauf` | Lesen und Schreiben auf allen Tabellen, keine Schemarechte | Tageslauf und AAII-Formular (`DATABASE_URL`) |
+| `fruehwarn_lauf` | Lesen auf allem; Schreiben nur laut `db.LAUFRECHTE` (Revisionsprotokoll nur ergänzen, Migrationsliste nur lesen); keine Schemarechte | Tageslauf und AAII-Formular (`DATABASE_URL`) |
 
 Solange `fruehwarn_lauf` nicht angelegt ist, nutzt der Tageslauf die Eigentümerrolle. Einrichtung:
 [einrichtung.md, Abschnitt 4](einrichtung.md). `fruehwarn status` zeigt die angemeldete Rolle.

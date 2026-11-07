@@ -3,6 +3,7 @@
 Geprüft wird durch Verfälschen: Werte, die an T nicht bekannt sein konnten, werden verändert; das Ergebnis
 muss gleich bleiben. Gegenproben zeigen, dass die Verfälschung sonst sichtbar wäre."""
 import contextlib
+import datetime as dt
 import hashlib
 import json
 import types
@@ -106,7 +107,8 @@ def test_tageslauf_rechnet_mit_allem_vergangenheit_nur_mit_veroeffentlichtem(mon
     conn = types.SimpleNamespace(transaction=contextlib.nullcontext)
     lauf.berechnen(conn, None)
     lauf.berechnen(conn, "2026-06-30")
-    assert aufrufe == [False, True]
+    lauf.berechnen(conn, dt.date.today().isoformat())  # ausdrücklich heute = Tageslauf
+    assert aufrufe == [False, True, False]
 
 
 def test_leere_reihe_ohne_datumsindex(rohdaten):

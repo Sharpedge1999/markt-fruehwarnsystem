@@ -94,9 +94,17 @@ delete from beobachtung where reihe_id like 'aaii:%' and datum = 'JJJJ-MM-TT';
 ## 4. Eigene Rolle für den Tageslauf (ohne Schemarechte)
 
 Bis zu diesem Schritt nutzt der Tageslauf die Eigentümerrolle: Ein Fehler im Code oder in einem Paket
-könnte Tabellen löschen oder leeren. Mit der Rolle `fruehwarn_lauf` kann er Daten lesen und schreiben,
-aber keine Tabellen anlegen, ändern, löschen oder leeren. Nur der Schritt „Schema aktualisieren“
-(`fruehwarn init-db`) behält die Eigentümerrolle. Dauer: etwa 10 Minuten.
+könnte Tabellen löschen, leeren oder das Revisionsprotokoll überschreiben. Die Rolle `fruehwarn_lauf` darf
+nur, was der Tageslauf braucht (`db.LAUFRECHTE`):
+
+- Sie kann keine Tabellen anlegen, ändern oder löschen (DROP), keine per TRUNCATE leeren und den
+  Revisions-Trigger nicht entfernen.
+- Das Revisionsprotokoll kann sie nur ergänzen, die Migrationsliste nur lesen.
+- Beobachtungen darf sie ändern und löschen, weil der Tageslauf revidierte Historien ersetzt. Jede
+  Änderung und Löschung landet im Revisionsprotokoll und lässt sich daraus wiederherstellen.
+
+Nur der Schritt „Schema aktualisieren“ (`fruehwarn init-db`) behält die Eigentümerrolle. Dauer: etwa
+10 Minuten.
 
 1. **Passwort wählen:** mindestens 24 Zeichen, nur Buchstaben und Ziffern (dann braucht der
    Verbindungsstring keine Sonderzeichen-Kodierung), z. B. aus dem Passwort-Manager.
@@ -108,17 +116,20 @@ aber keine Tabellen anlegen, ändern, löschen oder leeren. Nur der Schritt „S
 
    - Per SQL anlegen, nicht über die Rollen-Seite der Konsole: Dort angelegte Rollen werden Mitglied
      von `neon_superuser` und hätten weitgehende Rechte.
-   - Die Rechte setzt `fruehwarn init-db` bei jedem Lauf selbst: Lesen und Schreiben auf allen
-     Tabellen, keine Schemarechte.
+   - Die Rechte setzt `fruehwarn init-db` bei jedem Lauf selbst (siehe oben).
+   - Danach im SQL Editor den Eintrag mit dem Passwort aus dem Abfrageverlauf (*History*) löschen.
 3. **Verbindungsstring bauen:** den bisherigen aus Schritt 1 nehmen und nur den Teil vor dem `@`
    ersetzen: `postgresql://fruehwarn_lauf:<Passwort>@…`. Alles ab dem `@` (Host, Datenbank,
    Parameter) bleibt gleich.
-4. **Secrets in GitHub** (*Settings → Secrets and variables → Actions*), in dieser Reihenfolge:
+4. **Secrets in GitHub** (*Settings → Secrets and variables → Actions*), genau in dieser Reihenfolge
+   (umgekehrt schlägt „Schema aktualisieren“ fehl, ohne Schaden, aber der Tageslauf wird rot):
    1. Neues Secret `DATABASE_URL_ADMIN` mit dem bisherigen Verbindungsstring der Eigentümerrolle
       (in Neon unter *Connect* erneut kopieren; GitHub zeigt gespeicherte Secrets nicht wieder an).
    2. Secret `DATABASE_URL` mit dem neuen String aus Schritt 3 überschreiben.
 5. **Prüfen:** *Actions → Tägliches Update → Run workflow*. Im Bericht am Ende steht
-   „Datenbankrolle: fruehwarn_lauf, Schemarechte: nein“.
+   „Datenbankrolle: fruehwarn_lauf, Schemarechte: nein“. Dieser Lauf vergibt auch die Rechte; erst danach
+   funktioniert das AAII-Formular mit der neuen Rolle. Deshalb die Schritte 2–5 nicht zwischen einem
+   Donnerstag 19:40 Uhr und dem nächsten Tageslauf durchführen.
 
 **Zurück:** `DATABASE_URL` wieder auf den Eigentümer-String setzen. Ohne `DATABASE_URL_ADMIN` nutzt
 auch „Schema aktualisieren“ `DATABASE_URL`, also genau das Verhalten vor diesem Schritt.

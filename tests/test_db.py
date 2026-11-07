@@ -226,10 +226,31 @@ def test_laufrolle_ohne_schemarechte(testdb, ergebnis):
         db.lauf_beenden(lauf_conn, lid, "ok", {})
         db.eingabe_speichern(lauf_conn, {"aaii:bullish": 30.0, "aaii:neutral": 30.0, "aaii:bearish": 40.0},
                              "2026-01-07", "test")
+        db.bewertung_speichern(lauf_conn, [{"id": "test", "sterne": 1}], "2026-01-07")
+        with lauf_conn.cursor() as cur:  # Löschen bleibt im Revisionsprotokoll sichtbar
+            cur.execute("delete from beobachtung where reihe_id = %s and datum = '2026-01-02'", (rid,))
+            cur.execute("select wert_alt, wert_neu from beobachtung_revision where reihe_id = %s order by id desc limit 1", (rid,))
+            assert cur.fetchone() == (2.5, None)
         for sql in ("create table angriff (i int)", "drop table beobachtung", "truncate beobachtung",
-                    "alter table beobachtung add column x int", "drop table beobachtung_revision"):
-            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                    "alter table beobachtung add column x int", "drop table beobachtung_revision",
+                    "delete from beobachtung_revision", "update beobachtung_revision set wert_neu = 0",
+                    "delete from schema_migration", "insert into schema_migration (name) values ('x')",
+                    "delete from reihe", "delete from lauf", "delete from eingabe",
+                    "drop trigger beobachtung_revision on beobachtung"):
+            with pytest.raises((psycopg.errors.InsufficientPrivilege, psycopg.errors.UndefinedObject)):
                 with lauf_conn.cursor() as cur:
                     cur.execute(sql)
     finally:
         lauf_conn.close()
+
+
+def test_laufrechte_decken_alle_tabellen(testdb):
+    """Jede Tabelle, in die der Tageslauf schreibt, steht in LAUFRECHTE; Tabellen ohne Eintrag sind nur lesbar.
+    Eine neue Tabelle braucht deshalb eine bewusste Entscheidung in db.LAUFRECHTE."""
+    db.migrieren(testdb)
+    with testdb.cursor() as cur:
+        cur.execute("select tablename from pg_tables where schemaname = 'public'")
+        tabellen = {r[0] for r in cur.fetchall()}
+    nur_lesen = {"schema_migration"}
+    assert set(db.LAUFRECHTE) <= tabellen
+    assert tabellen - set(db.LAUFRECHTE) == nur_lesen

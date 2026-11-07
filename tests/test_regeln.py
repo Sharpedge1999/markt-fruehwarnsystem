@@ -161,3 +161,20 @@ def test_zeilen_kommen_aus_dem_register(ergebnis):
 def test_berechnung_exportiert_klassifikation():
     # bestehende Importe aus fruehwarn.berechnung bleiben gültig
     assert berechnung.gesamt is regeln.gesamt and berechnung.sent_label is regeln.sent_label
+
+
+def test_jede_nicht_taegliche_reihe_hat_einen_verzug():
+    """Für vergangene Stichtage zählt der Veröffentlichungsverzug. Eine Monats- oder Wochenreihe ohne Eintrag
+    bekäme stillschweigend einen Tag Verzug."""
+    from fruehwarn.quellen import STAMM
+    nicht_taeglich = {k for k, v in STAMM.items() if v[3] != "täglich"}
+    assert nicht_taeglich == set(regeln.REIHE_VERZUG), (nicht_taeglich ^ set(regeln.REIHE_VERZUG))
+
+
+def test_berechnung_vergleicht_nur_ueber_das_register():
+    """Kein direkter Vergleich mit einer Schwelle in berechnung.py; Ausnahmen tragen den Kommentar „# direkt“."""
+    pfad = os.path.join(os.path.dirname(__file__), "..", "src", "fruehwarn", "berechnung.py")
+    verdaechtig = re.compile(r"(?:[<>]=?\s*[\w\[\]\"]*\.(?:rot|gelb|monat)\b)|(?:\.(?:rot|gelb)\s*[<>])|UEBERHITZT")
+    treffer = [f"{i}: {z.strip()}" for i, z in enumerate(open(pfad, encoding="utf-8"), 1)
+               if verdaechtig.search(z) and "# direkt" not in z]
+    assert not treffer, treffer

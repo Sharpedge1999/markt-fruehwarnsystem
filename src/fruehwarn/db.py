@@ -68,20 +68,38 @@ def migrieren(conn: psycopg.Connection) -> list[str]:
 
 LAUFROLLE = "fruehwarn_lauf"
 
+# Rechte der Rolle fruehwarn_lauf je Tabelle; alles andere (auch neue Tabellen) nur lesen.
+# Bewusst ohne Schreibrecht: das Revisionsprotokoll (nur anhängen, über den Trigger) und die Migrationsliste.
+LAUFRECHTE = {
+    "reihe": "update",                                    # letzte_beobachtung, zuletzt_geladen
+    "beobachtung": "insert, update, delete",              # Ersetzen der Historie; Änderungen protokolliert der Trigger
+    "beobachtung_revision": "insert",                     # nur anhängen
+    "eingabe": "insert, update",                          # AAII-Formular und -Eingang
+    "lauf": "insert, update",
+    "stand_ampel": "insert, delete", "stand_indikator": "insert, delete", "stand_risiko": "insert, delete",
+    "verlauf": "insert, delete", "ampel_verlauf": "insert, delete", "risiko_verlauf": "insert, delete",
+    "bewertung": "insert, delete",                        # fruehwarn bewertung (neuer Rücktest)
+}
+
 
 def rechte_setzen(conn: psycopg.Connection) -> bool:
-    """Gibt der Rolle fruehwarn_lauf (falls angelegt) Lesen und Schreiben auf allen Tabellen, aber keine
-    Schemarechte: Sie kann keine Tabellen anlegen, ändern, löschen oder leeren. Migrationen laufen mit der
-    Eigentümerrolle (`init-db`, Secret DATABASE_URL_ADMIN), der Tageslauf mit dieser Rolle (DATABASE_URL).
-    Mehrfach ausführbar; läuft nach jeder Migration, damit neue Tabellen mit abgedeckt sind."""
+    """Gibt der Rolle fruehwarn_lauf (falls angelegt) Lesen auf allem und Schreiben nur laut LAUFRECHTE, keine
+    Schemarechte: Sie kann keine Tabellen anlegen, ändern, löschen oder per TRUNCATE leeren und weder das
+    Revisionsprotokoll noch die Migrationsliste ändern. Migrationen laufen mit der Eigentümerrolle (`init-db`,
+    Secret DATABASE_URL_ADMIN), der Tageslauf mit dieser Rolle (DATABASE_URL). Setzt die Rechte jedes Mal neu
+    (erst entziehen, dann vergeben), damit auch frühere, weitere Rechte verschwinden."""
     with conn.cursor() as cur:
         cur.execute("select 1 from pg_roles where rolname = %s", (LAUFROLLE,))
         if not cur.fetchone():
             return False
         with conn.transaction():
-            cur.execute(f"grant usage on schema public to {LAUFROLLE}")
+            cur.execute(f"revoke all on all tables in schema public from {LAUFROLLE}")
+            cur.execute(f"revoke all on all sequences in schema public from {LAUFROLLE}")
             cur.execute(f"revoke create on schema public from {LAUFROLLE}")
-            cur.execute(f"grant select, insert, update, delete on all tables in schema public to {LAUFROLLE}")
+            cur.execute(f"grant usage on schema public to {LAUFROLLE}")
+            cur.execute(f"grant select on all tables in schema public to {LAUFROLLE}")
+            for tabelle, rechte in LAUFRECHTE.items():
+                cur.execute(f"grant {rechte} on {tabelle} to {LAUFROLLE}")
             cur.execute(f"grant usage, select on all sequences in schema public to {LAUFROLLE}")
     return True
 

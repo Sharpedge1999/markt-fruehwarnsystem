@@ -18,11 +18,14 @@ from dataclasses import dataclass, field
 
 # Veröffentlichungsverzug in Tagen (Beobachtungsdatum -> bekannt)
 VERZUG = dict(daily=1, nfci=5, claims=5, sahm=37, cape=0, buffett=165, margin=50, ebp=35, cli=45, permit=48,
-              aaii=1, breite=1)
+              aaii=1, breite=1, fred_monat=32)  # fred_monat: Monatsmittel, erscheint Anfang des Folgemonats
 
 # Verzug je Rohreihe, für Berechnungen zu einem vergangenen Stichtag (berechne(..., nur_veroeffentlicht=True)).
-# Alle anderen Reihen: VERZUG["daily"].
+# Jede nicht tägliche Reihe steht hier ausdrücklich (test_regeln prüft das); tägliche: VERZUG["daily"].
 REIHE_VERZUG = {
+    "fred:GS10": VERZUG["fred_monat"], "fred:TB3MS": VERZUG["fred_monat"], "fred:BAA": VERZUG["fred_monat"],
+    # multpl schreibt den laufenden Monat fort (wie beim CAPE): kein Verzug, aber spätere Revision
+    "multpl:sp500": VERZUG["cape"],
     "fred:SAHMREALTIME": VERZUG["sahm"], "fred:IC4WSA": VERZUG["claims"], "fred:NFCI": VERZUG["nfci"],
     "multpl:shiller-pe": VERZUG["cape"], "fred:NCBEILQ027S": VERZUG["buffett"], "fred:GDP": VERZUG["buffett"],
     "finra:margin_debit": VERZUG["margin"], "fed:ebp": VERZUG["ebp"], "fed:ebp_prob": VERZUG["ebp"],
@@ -76,6 +79,10 @@ class Regel:
     def trifft(self, name: str, x):
         """True, wenn x die Schwelle `name` erreicht (mit dem Operator der Regel)."""
         return _OPS[self.operator(name)](x, self.schwelle(name))
+
+    def trifft_monat(self, name: str, x):
+        """Monatsnäherung fürs Korrekturrisiko: Schwelle aus `monat`, Operator wie die Tagesregel."""
+        return _OPS[self.operator(name)](x, self.monat[name])
 
     def stufe(self, v) -> str:
         """Einfache Stufenregel: rot, wenn v die rote Schwelle erreicht, sonst gelb bzw. grün."""
@@ -264,4 +271,3 @@ RISIKO_TEST_AB = "1985-01-01"  # Beginn des Echtzeit-Tests
 RISIKO_GLAETTUNG = 8          # Pseudo-Monate in Richtung Gesamtdurchschnitt
 RISIKO_MAX_ZUSTAND = 3        # 3 steht für „3 oder mehr“ rote Stressindikatoren
 RISIKO_SCHWELLEN = (10, 20)   # Rückgang in % binnen 12 Monaten
-UEBERHITZT_CAPE, UEBERHITZT_BUFFETT = REGELN["cape"].rot, REGELN["buffett"].rot
