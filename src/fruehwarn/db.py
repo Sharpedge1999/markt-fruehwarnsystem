@@ -66,21 +66,35 @@ def migrieren(conn: psycopg.Connection) -> list[str]:
     return neu
 
 
-LESEROLLE = "dashboard_leser"
+LAUFROLLE = "fruehwarn_lauf"
 
 
 def rechte_setzen(conn: psycopg.Connection) -> bool:
-    """Gibt der Rolle dashboard_leser (falls angelegt) Lesezugriff auf alles und Schreibzugriff nur auf
-    die Tabelle eingabe (AAII-Erfassung durch die Claude-Aufgabe). Mehrfach ausführbar."""
+    """Gibt der Rolle fruehwarn_lauf (falls angelegt) Lesen und Schreiben auf allen Tabellen, aber keine
+    Schemarechte: Sie kann keine Tabellen anlegen, ändern, löschen oder leeren. Migrationen laufen mit der
+    Eigentümerrolle (`init-db`, Secret DATABASE_URL_ADMIN), der Tageslauf mit dieser Rolle (DATABASE_URL).
+    Mehrfach ausführbar; läuft nach jeder Migration, damit neue Tabellen mit abgedeckt sind."""
     with conn.cursor() as cur:
-        cur.execute("select 1 from pg_roles where rolname = %s", (LESEROLLE,))
+        cur.execute("select 1 from pg_roles where rolname = %s", (LAUFROLLE,))
         if not cur.fetchone():
             return False
         with conn.transaction():
-            cur.execute(f"grant usage on schema public to {LESEROLLE}")
-            cur.execute(f"grant select on all tables in schema public to {LESEROLLE}")
-            cur.execute(f"grant insert, update on eingabe to {LESEROLLE}")
+            cur.execute(f"grant usage on schema public to {LAUFROLLE}")
+            cur.execute(f"revoke create on schema public from {LAUFROLLE}")
+            cur.execute(f"grant select, insert, update, delete on all tables in schema public to {LAUFROLLE}")
+            cur.execute(f"grant usage, select on all sequences in schema public to {LAUFROLLE}")
     return True
+
+
+def rolle(conn: psycopg.Connection) -> tuple[str, bool]:
+    """Angemeldete Rolle und ob sie Schemarechte hat (Tabellen anlegen oder als Eigentümer ändern)."""
+    with conn.cursor() as cur:
+        cur.execute("""select current_user,
+                              has_schema_privilege(current_user, 'public', 'CREATE')
+                              or exists (select 1 from pg_tables where schemaname = 'public'
+                                         and pg_has_role(current_user, tableowner, 'USAGE'))""")
+        name, ddl = cur.fetchone()
+    return name, bool(ddl)
 
 
 def reihen_registrieren(conn: psycopg.Connection) -> None:
