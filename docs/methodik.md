@@ -16,7 +16,7 @@ Sahm 37 Tage, Buffett 165, Margin Debt 50, EBP 35, OECD 45, Baugenehmigungen 48.
 | Zinskurve 10J–3M (Monatsmittel) | < 0 | < 0,5 Pp. oder Inversion endete vor < 12 Monaten |
 | Hochzins-Aufschlag | ≥ 6 % oder +1,5 Pp. ggü. 6-Monats-Tief | ≥ 4,5 % oder +0,75 Pp. |
 | Sahm-Regel | ≥ 0,5 | ≥ 0,3 |
-| Erstanträge (4-Wochen-Schnitt) | ≥ 15 % über 52-Wochen-Tief | ≥ 10 % darüber oder > 5 % über Vorjahr |
+| Erstanträge (4-Wochen-Schnitt) | ≥ 15 % über 52-Wochen-Tief | ≥ 10 % darüber oder ≥ 5 % über Vorjahr |
 | NFCI | > 0 | > −0,3 oder +0,2 in 13 Wochen |
 | S&P 500 ggü. 200-Tage-Linie | < −3 % | < 0 % |
 

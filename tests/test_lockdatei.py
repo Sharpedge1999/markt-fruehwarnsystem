@@ -35,3 +35,8 @@ def test_workflows_installieren_nur_aus_der_lockdatei():
         assert zeilen, name
         for z in zeilen:
             assert "--require-hashes" in z and "requirements.lock" in z and "--no-build-isolation" in z, (name, z)
+
+
+def test_psycopg_und_binaerpaket_gleiche_version():
+    lock = _pins("requirements.lock")
+    assert lock["psycopg"] == lock["psycopg-binary"]

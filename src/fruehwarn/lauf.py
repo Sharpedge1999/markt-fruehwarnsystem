@@ -53,7 +53,8 @@ def berechnen(conn: psycopg.Connection, heute=None, lauf_id: int | None = None) 
     Ein Tagesstand der Vergangenheit bleibt unverändert: Neu gerechnet würde er mit inzwischen revidierten
     Daten und wäre nicht mehr das, was das Dashboard an jenem Tag gezeigt hat."""
     S = db.reihen_laden(conn)
-    erg = berechne(S, heute)
+    vergangen = heute is not None and dt.date.fromisoformat(str(heute)[:10]) < dt.date.today()
+    erg = berechne(S, heute, nur_veroeffentlicht=vergangen)  # vergangener Stichtag: nur damals Veröffentlichtes
     if heute is None or erg["stichtag"] == dt.date.today().isoformat():
         with conn.transaction():
             db.ergebnis_speichern(conn, erg["stichtag"], erg, lauf_id)

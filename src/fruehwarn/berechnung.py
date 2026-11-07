@@ -23,7 +23,7 @@ import pandas as pd
 from .regeln import (AAII_MITTEL, AAII_SPANNE, ERGAENZEND, REGELN, RISIKO_GLAETTUNG, RISIKO_MAX_ZUSTAND,
                      RISIKO_SCHWELLEN, RISIKO_START, RISIKO_TEST_AB, SENT_MIN_KOMPONENTEN, STABILITAET, STIMMUNG,
                      UEBERHITZT_BUFFETT, UEBERHITZT_CAPE, UEBERHITZUNG, VERZUG, gesamt, saeule, sent_label,
-                     sent_status)
+                     sent_status, verzug_tage)
 
 __all__ = ["berechne", "asof", "gesamt", "saeule", "sent_label", "sent_status"]
 
@@ -92,11 +92,11 @@ class Statusregeln:
             return None, np.nan, np.nan, None
         m = s.tail(21).mean()  # ~Monatsmittel
         r63 = s.rolling(63).mean()
-        inv = r63[r63 < g.rot]
+        inv = r63[g.trifft("rot", r63)]  # Inversion: 63-Tage-Mittel unter der roten Schwelle
         ende_inv = inv.index[-1] if len(inv) else None
         kurz_nach_inv = ende_inv is not None and (d - ende_inv).days <= 365 and m > g.rot
-        prob = 0.5 * (1 + math.erf((g.p["nyfed_a"] - g.p["nyfed_b"] * m) / math.sqrt(2)))
-        st = "rot" if m < g.rot else "gelb" if (m < g.gelb or kurz_nach_inv) else "gruen"
+        prob = 0.5 * (1 + math.erf((g.modell["nyfed_a"] - g.modell["nyfed_b"] * m) / math.sqrt(2)))
+        st = "rot" if g.trifft("rot", m) else "gelb" if (g.trifft("gelb", m) or kurz_nach_inv) else "gruen"
         return st, m, prob, s.index[-1]
 
     def hy_spread(self, d):
@@ -107,8 +107,8 @@ class Statusregeln:
         v = s.iloc[-1]
         tief = s[s.index > s.index[-1] - pd.Timedelta(days=182)].min()
         anstieg = v - tief
-        st = ("rot" if (v >= g.rot or anstieg >= g.p["anstieg_rot"])
-              else "gelb" if (v >= g.gelb or anstieg >= g.p["anstieg_gelb"]) else "gruen")
+        st = ("rot" if (g.trifft("rot", v) or g.trifft("anstieg_rot", anstieg))
+              else "gelb" if (g.trifft("gelb", v) or g.trifft("anstieg_gelb", anstieg)) else "gruen")
         return st, v, anstieg, s.index[-1]
 
     def sahm(self, d):
@@ -127,8 +127,8 @@ class Statusregeln:
         ueber_tief = (v / tief - 1) * 100
         vj = s[s.index <= s.index[-1] - pd.Timedelta(days=364)]
         yoy = (v / vj.iloc[-1] - 1) * 100 if len(vj) else np.nan
-        st = ("rot" if ueber_tief >= g.rot
-              else "gelb" if (ueber_tief >= g.gelb or yoy >= g.p["vorjahr_gelb"]) else "gruen")
+        st = ("rot" if g.trifft("rot", ueber_tief)
+              else "gelb" if (g.trifft("gelb", ueber_tief) or g.trifft("vorjahr_gelb", yoy)) else "gruen")
         return st, v, ueber_tief, yoy, s.index[-1]
 
     def nfci(self, d):
@@ -138,7 +138,7 @@ class Statusregeln:
             return None, np.nan, np.nan, None
         v = s.iloc[-1]
         chg = v - s.iloc[-14]
-        st = "rot" if v > g.rot else "gelb" if (v > g.gelb or chg >= g.p["anstieg_gelb"]) else "gruen"
+        st = "rot" if g.trifft("rot", v) else "gelb" if (g.trifft("gelb", v) or g.trifft("anstieg_gelb", chg)) else "gruen"
         return st, v, chg, s.index[-1]
 
     def trend(self, d):
@@ -170,7 +170,8 @@ class Statusregeln:
         g = REGELN["cli"]
         s = self.R.cli[self.R.cli.index + pd.Timedelta(days=VERZUG["cli"]) <= d]
         v, chg = s.iloc[-1], s.iloc[-1] - s.iloc[-4]
-        st = "rot" if (v < g.gelb and chg < 0) else "gelb" if (v < g.gelb or chg < 0) else "gruen"
+        unter = g.trifft("gelb", v)  # unter dem Trend (100)
+        st = "rot" if (unter and chg < 0) else "gelb" if (unter or chg < 0) else "gruen"
         return st, v, chg, s.index[-1]
 
     def baugenehmigungen(self, d):
@@ -462,14 +463,34 @@ def _ampel_verlauf(bewerten, HEUTE) -> list[dict]:
     return zeilen
 
 
-def berechne(S: dict[str, pd.Series], heute=None) -> dict:
+def zeitpunktgenau(S: dict[str, pd.Series], heute, nur_veroeffentlicht: bool = False) -> dict[str, pd.Series]:
+    """Entfernt Beobachtungen nach dem Stichtag. Mit `nur_veroeffentlicht` zusätzlich alle, die am Stichtag
+    laut Veröffentlichungsverzug (regeln.REIHE_VERZUG) noch nicht bekannt waren – dieselbe Grenze, die die
+    Statusregeln anwenden (Beobachtung + Verzug <= Stichtag + 1 Tag)."""
+    HEUTE = pd.Timestamp(heute)
+    bekannt = HEUTE + TAG
+    out = {}
+    for k, v in S.items():
+        if isinstance(v.index, pd.DatetimeIndex) and len(v):
+            v = v[v.index <= HEUTE]
+            if nur_veroeffentlicht:
+                v = v[v.index + pd.Timedelta(days=verzug_tage(k)) <= bekannt]
+        out[k] = v
+    return out
+
+
+def berechne(S: dict[str, pd.Series], heute=None, nur_veroeffentlicht: bool = False) -> dict:
     """Berechnet alle Dashboard-Zeilen zum Stichtag `heute` (Standard: heutiges Datum).
 
-    Point-in-time nach Datum: Beobachtungen nach dem Stichtag werden vorher entfernt, damit eine Berechnung
-    für einen vergangenen Tag keine späteren Daten sieht. Datenrevisionen bleiben unberücksichtigt: Gerechnet
-    wird mit dem heute gespeicherten Wert, nicht mit dem damals veröffentlichten (siehe beobachtung_revision)."""
+    Point-in-time: Beobachtungen nach dem Stichtag werden vorher entfernt. Für einen vergangenen Stichtag
+    (`nur_veroeffentlicht=True`, so ruft `lauf.berechnen` mit `--stichtag` auf) zusätzlich alle, die damals laut
+    Veröffentlichungsverzug noch nicht bekannt waren. Der Tageslauf rechnet mit allem, was in der Datenbank
+    steht: Dort liegt nur, was schon veröffentlicht ist.
+    Grenzen: Der Verzug ist je Reihe geschätzt; Datenrevisionen bleiben unberücksichtigt (gerechnet wird mit dem
+    heute gespeicherten Wert, siehe beobachtung_revision), auch bei Monatswerten, die während des Monats
+    fortgeschrieben werden (z. B. multpl)."""
     HEUTE = pd.Timestamp(heute) if heute is not None else pd.Timestamp(dt.date.today())
-    S = {k: v[v.index <= HEUTE] for k, v in S.items()}
+    S = zeitpunktgenau(S, HEUTE, nur_veroeffentlicht)
     R = Reihen(S)
     st = Statusregeln(R)
     komp, roh, sent_index = _stimmung(R)

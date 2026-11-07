@@ -132,7 +132,7 @@ def test_schutz_der_testdatenbank(url, erlaubt):
 def test_vergangene_tagesstaende_bleiben_unveraendert(monkeypatch, stichtag, gespeichert):
     aufrufe = []
     monkeypatch.setattr(lauf.db, "reihen_laden", lambda conn: {})
-    monkeypatch.setattr(lauf, "berechne", lambda S, heute: {"stichtag": stichtag, "zusammenfassung": {}})
+    monkeypatch.setattr(lauf, "berechne", lambda S, heute, nur_veroeffentlicht=False: {"stichtag": stichtag, "zusammenfassung": {}})
     monkeypatch.setattr(lauf.db, "ergebnis_speichern", lambda *a: aufrufe.append(a))
 
     class Verbindung:

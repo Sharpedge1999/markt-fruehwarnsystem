@@ -144,7 +144,7 @@
    "schwelle_gelb": 10,
    "schwelle_rot": 15,
    "richtung": "hoch_schlecht",
-   "regel": "Bewertet wird der Abstand des 4-Wochen-Schnitts zum 52-Wochen-Tief. Rot: ≥ 15 %. Gelb: ≥ 10 % oder > 5 % über Vorjahr.",
+   "regel": "Bewertet wird der Abstand des 4-Wochen-Schnitts zum 52-Wochen-Tief. Rot: ≥ 15 %. Gelb: ≥ 10 % oder ≥ 5 % über Vorjahr.",
    "bilanz": "Steigen typischerweise 3–9 Monate vor einer Rezession; ein Anstieg um 15 % über das Tief ging fast immer einer Rezession voraus.",
    "vorlauf": "3–9 Monate",
    "frequenz": "wöchentlich",

@@ -32,4 +32,5 @@ jobs:
           cache: pip
           cache-dependency-path: requirements.lock
       - run: pip install --require-hashes --no-deps -r requirements.lock && pip install --no-deps --no-build-isolation -e .
+      - run: pip check   # Lockdatei vollständig: jede Abhängigkeit ist installiert und passt
       - run: pytest -q

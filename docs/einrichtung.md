@@ -129,6 +129,9 @@ pip-compile --allow-unsafe --generate-hashes --no-emit-index-url --strip-extras 
 GitHub Actions installiert nur aus `requirements.lock` mit `--require-hashes`; ein Paket mit abweichender
 Prüfsumme bricht die Installation ab.
 
+Die Lockdatei gilt für Linux und Python 3.13 (wie GitHub Actions). Unter Windows oder macOS lokal ohne
+Prüfsummen installieren: `pip install -r requirements.txt && pip install -e . --no-deps`.
+
 Tests brauchen eine eigene, leere Datenbank. Sie wird bei jedem Lauf geleert:
 
 ```bash
