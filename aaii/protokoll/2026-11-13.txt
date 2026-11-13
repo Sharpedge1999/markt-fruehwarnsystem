@@ -1,0 +1,1 @@
+2026-11-13T18:46:12Z FEHLGESCHLAGEN WebFetch auf aaii.com wurde blockiert, weil die Berechtigungsanfrage für die URL nicht rechtzeitig beantwortet wurde.
