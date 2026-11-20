@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "erstellt": "2026-11-19T14:20:29Z",
+ "erstellt": "2026-11-20T13:58:31Z",
  "code": "077c5d98df54865199d01c9650a33272992fde4f",
  "lauf": {
-  "id": 28,
+  "id": 29,
   "status": "ok",
   "ausloeser": "github-actions",
-  "gestartet": "2026-11-19T14:19:24Z",
-  "beendet": "2026-11-19T14:20:26Z",
+  "gestartet": "2026-11-20T13:57:18Z",
+  "beendet": "2026-11-20T13:58:26Z",
   "quellen": {
    "fed": "ok",
    "cboe": "ok",
@@ -19,38 +19,38 @@
    "alphavantage": "ok"
   }
  },
- "stichtag": "2026-11-19",
+ "stichtag": "2026-11-20",
  "veraltete_reihen": [],
  "datensaetze": {
   "ampel": {
    "datei": "ampel.json",
    "zeilen": 4,
-   "sha256": "a30831203358c75f0394b3d57f4695b7eb54c49ec7cbe5d8906afb580fa6d4dd"
+   "sha256": "c7bdc61c06a2bbeb46e8bf4b7bba31b4f0f3c0b54a625868c3a22053f93e3881"
   },
   "indikatoren": {
    "datei": "indikatoren.json",
    "zeilen": 20,
-   "sha256": "e68fb1c7cf778578bbc0a441fa5957dc6149cff3c9e9e7812aa90fde95dd78f6"
+   "sha256": "8fe0e3f68a1cde5276cf20542d6a1eaaf280cf0bd9dfb1da12a3e67ebcaa7cdf"
   },
   "verlauf": {
    "datei": "verlauf.json",
    "zeilen": 15824,
-   "sha256": "52408c70c90d6ce61c2849c1f18cb52bc7abff3441a5cd80f27deb4ea04f8da2"
+   "sha256": "75c811a727051b62b41eff77bd0c6a1059ec36bc2573264aec0afafc2090cd8f"
   },
   "ampel_verlauf": {
    "datei": "ampel_verlauf.json",
-   "zeilen": 466,
-   "sha256": "4310a8f9b83c92662eee87af2ccbee37e7b12283f68da46a8eb27660727beb86"
+   "zeilen": 467,
+   "sha256": "ff383f4b5ab66deb9df66f0a8620d89fc713a4480dd8b7e27c95c7730b3982ff"
   },
   "sammelreihen": {
    "datei": "sammelreihen.json",
-   "zeilen": 6297,
-   "sha256": "15b2b6d8bdaed98fb6bf864982b69c2127322936ce576ece3eb0cbca9e116dbb"
+   "zeilen": 6298,
+   "sha256": "a78df295c9bcba13015a3d022f146e6e1f8134afb940528050977f959ea9d69f"
   },
   "risiko": {
    "datei": "risiko.json",
    "zeilen": 7,
-   "sha256": "7a6bf2e25e3fa46ae00c2ab3f49a80d0ea3d147d49adbf796a60fe8fd3b55dba"
+   "sha256": "b8864764b4b7742e554d1c4ce25e55410f24acdf185efa7a3726500496dafd36"
   },
   "risiko_verlauf": {
    "datei": "risiko_verlauf.json",
