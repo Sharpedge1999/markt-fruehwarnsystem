@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "erstellt": "2026-11-20T13:58:31Z",
+ "erstellt": "2026-11-21T13:24:49Z",
  "code": "077c5d98df54865199d01c9650a33272992fde4f",
  "lauf": {
-  "id": 29,
+  "id": 30,
   "status": "ok",
   "ausloeser": "github-actions",
-  "gestartet": "2026-11-20T13:57:18Z",
-  "beendet": "2026-11-20T13:58:26Z",
+  "gestartet": "2026-11-21T13:23:44Z",
+  "beendet": "2026-11-21T13:24:46Z",
   "quellen": {
    "fed": "ok",
    "cboe": "ok",
@@ -19,38 +19,54 @@
    "alphavantage": "ok"
   }
  },
- "stichtag": "2026-11-20",
- "veraltete_reihen": [],
+ "stichtag": "2026-11-21",
+ "veraltete_reihen": [
+  {
+   "id": "aaii:bearish",
+   "frequenz": "wöchentlich",
+   "letzte": "2026-11-04"
+  },
+  {
+   "id": "aaii:bullish",
+   "frequenz": "wöchentlich",
+   "letzte": "2026-11-04"
+  },
+  {
+   "id": "aaii:neutral",
+   "frequenz": "wöchentlich",
+   "letzte": "2026-11-04"
+  }
+ ],
  "datensaetze": {
   "ampel": {
    "datei": "ampel.json",
    "zeilen": 4,
-   "sha256": "c7bdc61c06a2bbeb46e8bf4b7bba31b4f0f3c0b54a625868c3a22053f93e3881"
+   "sha256": "c7ca92f13c405806d3bff42dcce52807be78b745c1c95fcd50877525bd0e0e61"
   },
   "indikatoren": {
    "datei": "indikatoren.json",
    "zeilen": 20,
-   "sha256": "8fe0e3f68a1cde5276cf20542d6a1eaaf280cf0bd9dfb1da12a3e67ebcaa7cdf"
+   "sha256": "e0a978f3ef8e87a0285a0e432a4f7f8c09783c0cb29657ddea82049728b0ea95"
   },
   "verlauf": {
    "datei": "verlauf.json",
-   "zeilen": 15824,
-   "sha256": "75c811a727051b62b41eff77bd0c6a1059ec36bc2573264aec0afafc2090cd8f"
+   "zeilen": 15823,
+   "sha256": "8be8a48edc4cbf35acee240f7a5015a19842a4789f016f2bc6e6ccab7a9db97a"
   },
   "ampel_verlauf": {
    "datei": "ampel_verlauf.json",
    "zeilen": 467,
-   "sha256": "ff383f4b5ab66deb9df66f0a8620d89fc713a4480dd8b7e27c95c7730b3982ff"
+   "sha256": "0840ea3f1c88e638e64cfc0fbedc1c5d1064391a0b2b9e1408333b98ea0eecbd"
   },
   "sammelreihen": {
    "datei": "sammelreihen.json",
-   "zeilen": 6298,
-   "sha256": "a78df295c9bcba13015a3d022f146e6e1f8134afb940528050977f959ea9d69f"
+   "zeilen": 6299,
+   "sha256": "51437e172bbb56ba971bd795784d2608e6fbf655912644e0f6344482e5508032"
   },
   "risiko": {
    "datei": "risiko.json",
    "zeilen": 7,
-   "sha256": "b8864764b4b7742e554d1c4ce25e55410f24acdf185efa7a3726500496dafd36"
+   "sha256": "c06efe28060840fb952737c1f6c654f41f86f9b402266e993b9f81e1e7fad12c"
   },
   "risiko_verlauf": {
    "datei": "risiko_verlauf.json",
