@@ -1,0 +1,1 @@
+2026-11-26T18:46:45Z FEHLGESCHLAGEN WebFetch auf aaii.com lieferte keine Werte (Berechtigungsanfrage PROVENANCE_REQUIRED im unbeaufsichtigten Lauf nicht beantwortet).
