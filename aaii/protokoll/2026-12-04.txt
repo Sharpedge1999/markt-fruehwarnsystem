@@ -1,0 +1,1 @@
+2026-12-04T18:41:06Z FEHLGESCHLAGEN WebFetch ist in dieser Sitzung nicht verfügbar, daher konnten die AAII-Werte nicht gelesen werden.
