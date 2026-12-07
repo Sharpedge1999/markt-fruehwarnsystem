@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "erstellt": "2026-12-05T14:14:04Z",
+ "erstellt": "2026-12-07T16:54:19Z",
  "code": "077c5d98df54865199d01c9650a33272992fde4f",
  "lauf": {
-  "id": 41,
+  "id": 42,
   "status": "teilweise",
   "ausloeser": "github-actions",
-  "gestartet": "2026-12-05T14:12:47Z",
-  "beendet": "2026-12-05T14:14:01Z",
+  "gestartet": "2026-12-07T16:52:54Z",
+  "beendet": "2026-12-07T16:54:15Z",
   "quellen": {
    "fed": "ok",
    "cboe": "ok",
@@ -19,7 +19,7 @@
    "alphavantage": "ok"
   }
  },
- "stichtag": "2026-12-05",
+ "stichtag": "2026-12-07",
  "veraltete_reihen": [
   {
    "id": "aaii:bearish",
@@ -41,22 +41,22 @@
   "ampel": {
    "datei": "ampel.json",
    "zeilen": 4,
-   "sha256": "d4dbb8928a721cf6410a45b3f6acbbf2d5e02ad0c35fda7bb1d09925c0d81c23"
+   "sha256": "ffd047ceb3bae5dfc57d9661b5a5d40edcc648806144251b2225161f4f703f04"
   },
   "indikatoren": {
    "datei": "indikatoren.json",
    "zeilen": 20,
-   "sha256": "830d97bd5580103972fff4a5ccc9c0ba8475961eeb3a9933701431027e80f094"
+   "sha256": "e72c6a636e60875623d3a875857d864b7ca07e0e0db7e859681113560949936e"
   },
   "verlauf": {
    "datei": "verlauf.json",
-   "zeilen": 15830,
-   "sha256": "c193cf600b69ba960404e7f37e68f9d5f9528fbf443eaa73e35d448dca631546"
+   "zeilen": 15831,
+   "sha256": "f1feb518e47ad38e0d1b1bcb4135691b116c2b6212e3189676849cc93dc9d220"
   },
   "ampel_verlauf": {
    "datei": "ampel_verlauf.json",
    "zeilen": 467,
-   "sha256": "79c440c2842e8c579f07f37fa7eac5dccf18f3cef8b2f8e87842c458baf13ee7"
+   "sha256": "1f69157087c9b1cd11944b987caf0b77d820b2361a069913632d95ce507757ff"
   },
   "sammelreihen": {
    "datei": "sammelreihen.json",
@@ -66,7 +66,7 @@
   "risiko": {
    "datei": "risiko.json",
    "zeilen": 7,
-   "sha256": "3132f7e2838a1be0f64fac9f7e27691c0cfb3a8e72e662b65a1426c329d5e49e"
+   "sha256": "2a294c87fd47aceb91b59bc6fd46045bdb4b3552ff5c995e63b3c480a5e44c6e"
   },
   "risiko_verlauf": {
    "datei": "risiko_verlauf.json",
