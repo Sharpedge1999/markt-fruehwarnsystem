@@ -1,0 +1,1 @@
+2026-12-10T18:46:02Z FEHLGESCHLAGEN WebFetch auf aaii.com wurde zweimal mit PROVENANCE_REQUIRED abgelehnt (Berechtigungsanfrage unbeantwortet), keine Werte gelesen.
