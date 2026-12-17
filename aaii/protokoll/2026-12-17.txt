@@ -1,0 +1,1 @@
+2026-12-17 18:46 UTC FEHLGESCHLAGEN WebFetch auf aaii.com/sentimentsurvey wurde zweimal abgelehnt (Freigabe für die Quelle fehlt), keine Werte gelesen.
