@@ -1,0 +1,1 @@
+2026-12-18T18:46:12Z FEHLGESCHLAGEN Abruf von aaii.com/sentimentsurvey blockiert, weil die Berechtigungsfreigabe für die URL im unbeaufsichtigten Lauf nicht erteilt wurde (2 Versuche).
