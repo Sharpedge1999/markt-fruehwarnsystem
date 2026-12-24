@@ -1,0 +1,1 @@
+2026-12-24T18:45:50Z FEHLGESCHLAGEN WebFetch auf aaii.com/sentimentsurvey wurde zweimal ohne Freigabe abgelehnt (PROVENANCE_REQUIRED), keine Werte gelesen.
