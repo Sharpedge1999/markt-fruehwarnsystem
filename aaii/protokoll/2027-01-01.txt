@@ -1,0 +1,1 @@
+2027-01-01T18:45:54Z FEHLGESCHLAGEN WebFetch auf aaii.com lieferte keine Werte, weil die Berechtigungsanfrage für die URL im unbeaufsichtigten Lauf nicht beantwortet wurde.
