@@ -1,13 +1,13 @@
 {
  "schema": 1,
- "erstellt": "2027-01-01T13:34:49Z",
+ "erstellt": "2027-01-02T12:07:08Z",
  "code": "077c5d98df54865199d01c9650a33272992fde4f",
  "lauf": {
-  "id": 64,
+  "id": 65,
   "status": "teilweise",
   "ausloeser": "github-actions",
-  "gestartet": "2027-01-01T13:32:53Z",
-  "beendet": "2027-01-01T13:34:46Z",
+  "gestartet": "2027-01-02T12:05:08Z",
+  "beendet": "2027-01-02T12:07:04Z",
   "quellen": {
    "fed": "ok",
    "cboe": "ok",
@@ -19,7 +19,7 @@
    "alphavantage": "ok"
   }
  },
- "stichtag": "2027-01-01",
+ "stichtag": "2027-01-02",
  "veraltete_reihen": [
   {
    "id": "aaii:bearish",
@@ -41,7 +41,7 @@
   "ampel": {
    "datei": "ampel.json",
    "zeilen": 4,
-   "sha256": "cdd8f6123438ddb53f1095c92fafd7aa341d079f705caac8b7b5035ecb51c4d7"
+   "sha256": "80773da003620ab185ea07451573b5ecdf8ed4920fe0c7e5ab379fb9591a1fc1"
   },
   "indikatoren": {
    "datei": "indikatoren.json",
@@ -66,7 +66,7 @@
   "risiko": {
    "datei": "risiko.json",
    "zeilen": 7,
-   "sha256": "eab250c9811828383b71cb648eca06d5ea966c5c69cd4ebe97335da6b167570a"
+   "sha256": "1273b8bd150d94f49b45e9c15de640ae3f6e9ff6f6469d25f23779178a02cf16"
   },
   "risiko_verlauf": {
    "datei": "risiko_verlauf.json",
